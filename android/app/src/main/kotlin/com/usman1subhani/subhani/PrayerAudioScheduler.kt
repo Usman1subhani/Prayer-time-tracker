@@ -1,4 +1,4 @@
-package com.example.azan_app
+package com.usman1subhani.subhani
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -13,7 +13,7 @@ import org.json.JSONObject
 internal object PrayerAudioScheduler {
     private const val PREFERENCES = "prayer_audio"
     private const val EVENTS = "events"
-    private const val ACTION_PLAY = "com.example.azan_app.PLAY_PRAYER_AUDIO"
+    private const val ACTION_PLAY = "com.usman1subhani.subhani.PLAY_PRAYER_AUDIO"
     private const val FIRST_REQUEST_CODE = 6000
 
     fun configure(context: Context, arguments: Map<*, *>) {

@@ -1,11 +1,26 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val keystorePropertiesFile = providers.environmentVariable("SUBHANI_KEY_PROPERTIES")
+    .orNull
+    ?.let(::file)
+    ?: rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use(keystoreProperties::load)
+}
+val signingProperties = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val releaseSigningConfigured = signingProperties.all {
+    !keystoreProperties.getProperty(it).isNullOrBlank()
+} && file(keystoreProperties.getProperty("storeFile", "")).isFile
+
 android {
-    namespace = "com.example.azan_app"
+    namespace = "com.usman1subhani.subhani"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -16,10 +31,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.azan_app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        applicationId = "com.usman1subhani.subhani"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -30,11 +42,31 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "validateSigningRelease" || name == "packageRelease" || name == "bundleRelease") {
+        doFirst {
+            check(releaseSigningConfigured) {
+                "Release signing is not configured. Create android/key.properties and " +
+                    "android/app/upload-keystore.jks as described in README.md."
+            }
         }
     }
 }

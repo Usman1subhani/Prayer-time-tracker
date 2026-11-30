@@ -1,4 +1,4 @@
-package com.example.azan_app
+package com.usman1subhani.subhani
 
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
@@ -9,7 +9,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "com.example.azan_app/prayer_audio",
+            "com.usman1subhani.subhani/prayer_audio",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "configure" -> {

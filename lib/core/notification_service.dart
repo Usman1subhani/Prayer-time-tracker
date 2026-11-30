@@ -13,7 +13,7 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
   static const MethodChannel _audioChannel = MethodChannel(
-    'com.example.azan_app/prayer_audio',
+    'com.usman1subhani.subhani/prayer_audio',
   );
   static bool _initialized = false;
   static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;

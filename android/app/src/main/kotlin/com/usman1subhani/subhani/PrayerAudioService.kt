@@ -1,4 +1,4 @@
-package com.example.azan_app
+package com.usman1subhani.subhani
 
 import android.app.Notification
 import android.app.NotificationChannel

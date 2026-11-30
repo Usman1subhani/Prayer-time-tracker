@@ -1,4 +1,4 @@
-package com.example.azan_app
+package com.usman1subhani.subhani
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -34,6 +34,6 @@ class PrayerAudioReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_STOP = "com.example.azan_app.STOP_PRAYER_AUDIO"
+        const val ACTION_STOP = "com.usman1subhani.subhani.STOP_PRAYER_AUDIO"
     }
 }

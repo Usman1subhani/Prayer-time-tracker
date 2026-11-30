@@ -1,7 +1,7 @@
 name: azan_app
-description: "A new Flutter project."
+description: "Prayer times, qibla direction, and local prayer reminders."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.14.0
