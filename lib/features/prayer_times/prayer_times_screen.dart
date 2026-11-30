@@ -8,32 +8,18 @@ class PrayerTimesScreen extends StatefulWidget {
     required this.settings,
     required this.now,
     required this.onOpenSettings,
-    required this.onOpenAudioSettings,
     super.key,
   });
 
   final AppSettings settings;
   final DateTime now;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenAudioSettings;
 
   @override
   State<PrayerTimesScreen> createState() => _PrayerTimesScreenState();
 }
 
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
-  late DateTime _selectedDate;
-  bool _dateWasSelected = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedDate = _dateOnly(widget.now);
-  }
-
-  DateTime get _date =>
-      _dateWasSelected ? _selectedDate : _dateOnly(widget.now);
-
   PrayerSchedule? _scheduleFor(DateTime date) {
     if (widget.settings.latitude == null || widget.settings.longitude == null) {
       return null;
@@ -57,14 +43,12 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final schedule = _scheduleFor(_date);
+    final today = _dateOnly(widget.now);
+    final schedule = _scheduleFor(today);
     if (schedule == null) return _locationPrompt(context);
 
-    final isToday = _sameDay(_date, widget.now);
-    final nextPrayer = isToday ? schedule.nextPrayerAfter(widget.now) : null;
-    final tomorrow = _scheduleFor(
-      DateTime(_date.year, _date.month, _date.day + 1),
-    );
+    final nextPrayer = schedule.nextPrayerAfter(widget.now);
+    final tomorrow = _scheduleFor(today.add(const Duration(days: 1)));
     final qibla = qiblaBearing(
       widget.settings.latitude!,
       widget.settings.longitude!,
@@ -73,13 +57,11 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         .firstWhere((prayer) => prayer.name == 'Maghrib')
         .time
         .difference(schedule.sunrise);
-    final solarProgress = isToday
-        ? _daylightProgress(
-            schedule.sunrise,
-            schedule.calculatedPrayers[3].time,
-            widget.now,
-          )
-        : 0.5;
+    final solarProgress = _daylightProgress(
+      schedule.sunrise,
+      schedule.calculatedPrayers[3].time,
+      widget.now,
+    );
 
     return CustomScrollView(
       slivers: [
@@ -92,8 +74,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           sliver: SliverList(
             delegate: SliverChildListDelegate([
               _dateHeader(context),
-              const SizedBox(height: 12),
-              _daySelector(context),
               const SizedBox(height: 12),
               _calculationMethodChip(context),
               const SizedBox(height: 16),
@@ -116,8 +96,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 time: schedule.prayers[0].time,
                 subtitle: _jamaatSubtitle('Fajr', 'Dawn'),
                 isNext: nextPrayer?.name == 'Fajr',
-                isPassed:
-                    isToday && schedule.prayers[0].time.isBefore(widget.now),
+                isPassed: schedule.prayers[0].time.isBefore(widget.now),
               ),
               _prayerRow(
                 context,
@@ -125,7 +104,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 time: schedule.sunrise,
                 subtitle: 'Prohibited prayer window begins',
                 isNext: false,
-                isPassed: isToday && schedule.sunrise.isBefore(widget.now),
+                isPassed: schedule.sunrise.isBefore(widget.now),
               ),
               for (final prayer in schedule.prayers.skip(1))
                 _prayerRow(
@@ -137,12 +116,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                     _prayerDescription(prayer.name),
                   ),
                   isNext: nextPrayer?.name == prayer.name,
-                  isPassed: isToday && prayer.time.isBefore(widget.now),
+                  isPassed: prayer.time.isBefore(widget.now),
                 ),
               const SizedBox(height: 14),
               _nightVigilCard(context, schedule, tomorrow),
-              const SizedBox(height: 14),
-              _audioSettingsCard(context),
             ]),
           ),
         ),
@@ -191,101 +168,25 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   Widget _dateHeader(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _dateLabel(_date).toUpperCase(),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.secondary,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _monthYear(_date),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+        Text(
+          'TODAY',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.secondary,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
           ),
         ),
-        OutlinedButton.icon(
-          onPressed: _chooseDate,
-          icon: const Icon(Icons.calendar_month_outlined, size: 18),
-          label: const Text('Monthly view'),
+        const SizedBox(height: 4),
+        Text(
+          _dateLabel(_dateOnly(widget.now)),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
-    );
-  }
-
-  Widget _daySelector(BuildContext context) {
-    final theme = Theme.of(context);
-    return SizedBox(
-      height: 78,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: 7,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final day = _date.add(Duration(days: index - 3));
-          final selected = _sameDay(day, _date);
-          final today = _sameDay(day, widget.now);
-          return SizedBox(
-            width: 58,
-            child: Material(
-              color: selected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: () => setState(() {
-                  _selectedDate = _dateOnly(day);
-                  _dateWasSelected = true;
-                }),
-                borderRadius: BorderRadius.circular(16),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      today ? 'TODAY' : _weekdayShort(day),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: selected
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${day.day}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: selected
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurface,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      _monthShort(day),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: selected
-                            ? theme.colorScheme.onPrimary.withValues(alpha: 0.8)
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
     );
   }
 
@@ -681,25 +582,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     );
   }
 
-  Widget _audioSettingsCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final configured = widget.settings.adhanEnabled ? 'Adhan on' : 'Adhan off';
-    final dua = widget.settings.duaEnabled ? 'Dua after Adhan on' : 'Dua off';
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: theme.colorScheme.secondaryContainer,
-          foregroundColor: theme.colorScheme.secondary,
-          child: const Icon(Icons.music_note_outlined),
-        ),
-        title: const Text('Adhan audio settings'),
-        subtitle: Text('$configured • $dua'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: widget.onOpenAudioSettings,
-      ),
-    );
-  }
-
   Widget _smallStatus(BuildContext context, String label) {
     final theme = Theme.of(context);
     return Container(
@@ -758,20 +640,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         : 'Jamaat ${_formatSavedTime(jamaat)}';
   }
 
-  Future<void> _chooseDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(widget.now.year - 1),
-      lastDate: DateTime(widget.now.year + 2),
-    );
-    if (picked == null) return;
-    setState(() {
-      _selectedDate = _dateOnly(picked);
-      _dateWasSelected = true;
-    });
-  }
-
   Future<void> _chooseCalculationMethod(BuildContext context) async {
     final selected = await showModalBottomSheet<String>(
       context: context,
@@ -803,11 +671,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   static DateTime _dateOnly(DateTime date) =>
       DateTime(date.year, date.month, date.day);
-
-  static bool _sameDay(DateTime first, DateTime second) =>
-      first.year == second.year &&
-      first.month == second.month &&
-      first.day == second.day;
 
   static double _daylightProgress(
     DateTime sunrise,
@@ -844,47 +707,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       'December',
     ];
     return '${weekdays[date.weekday - 1]} ${date.day} ${months[date.month - 1]}';
-  }
-
-  static String _monthYear(DateTime date) {
-    const months = [
-      'January',
-      'February',
-      'March',
-      'April',
-      'May',
-      'June',
-      'July',
-      'August',
-      'September',
-      'October',
-      'November',
-      'December',
-    ];
-    return '${months[date.month - 1]} ${date.year}';
-  }
-
-  static String _weekdayShort(DateTime date) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return days[date.weekday - 1];
-  }
-
-  static String _monthShort(DateTime date) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return months[date.month - 1];
   }
 
   static String _formatTime(DateTime time) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hijri/hijri_calendar.dart';
 
 import '../../core/app_settings.dart';
 import '../prayer_times/prayer_calculator.dart';
@@ -10,8 +11,6 @@ class HomeScreen extends StatelessWidget {
     required this.onChangeLocation,
     required this.onShowPrayerTimes,
     required this.onOpenSettings,
-    required this.onAudioSettingsChanged,
-    required this.onAdhanVolumeChanged,
     super.key,
   });
 
@@ -20,8 +19,6 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onChangeLocation;
   final VoidCallback onShowPrayerTimes;
   final VoidCallback onOpenSettings;
-  final Future<void> Function() onAudioSettingsChanged;
-  final Future<void> Function(double) onAdhanVolumeChanged;
 
   PrayerSchedule? _scheduleFor(DateTime date) {
     if (settings.latitude == null || settings.longitude == null) return null;
@@ -67,8 +64,6 @@ class HomeScreen extends StatelessWidget {
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 _upcomingPrayerCard(context, today, nextPrayer, nextIsTomorrow),
-                const SizedBox(height: 14),
-                _audioPreferences(context),
                 const SizedBox(height: 22),
                 _scheduleHeading(context),
                 const SizedBox(height: 10),
@@ -113,7 +108,7 @@ class HomeScreen extends StatelessWidget {
             IconButton(
               tooltip: 'Settings',
               onPressed: onOpenSettings,
-              icon: const Icon(Icons.notifications_none_rounded),
+              icon: const Icon(Icons.settings_outlined),
             ),
           ],
         ),
@@ -141,9 +136,11 @@ class HomeScreen extends StatelessWidget {
                 _smallBadge(
                   context,
                   Icons.circle,
-                  settings.locationName == 'Current location'
-                      ? 'Auto-GPS Sync'
-                      : 'Location set',
+                  settings.latitude == null
+                      ? 'Set'
+                      : settings.locationName == 'Current location'
+                      ? 'GPS'
+                      : 'Manual',
                   theme.colorScheme.primary,
                 ),
               ],
@@ -151,29 +148,76 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Icon(
-              Icons.calendar_today_outlined,
-              size: 15,
-              color: theme.colorScheme.secondary,
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Gregorian date',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _dateLabel(now),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (isFriday)
+                        Text(
+                          'Jumu’ah',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.secondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 42,
+                  color: theme.colorScheme.outlineVariant,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Hijri date',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        HijriCalendar.fromDate(now).toFormat('dd MMMM yyyy'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Umm al-Qura',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 7),
-            Text(
-              _dateLabel(now),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const Spacer(),
-            if (isFriday)
-              _smallBadge(
-                context,
-                Icons.star_outline,
-                'Jumu’ah Day',
-                theme.colorScheme.secondary,
-              ),
-          ],
+          ),
         ),
       ],
     );
@@ -342,100 +386,6 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _audioPreferences(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: _audioSwitch(
-                context,
-                icon: Icons.notifications_active_outlined,
-                label: 'Auto Adhan',
-                value: settings.adhanEnabled,
-                onChanged: (value) async {
-                  await settings.setAdhanEnabled(value);
-                  await onAudioSettingsChanged();
-                },
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 54,
-              color: theme.colorScheme.outline.withValues(alpha: 0.25),
-            ),
-            Expanded(
-              child: _audioSwitch(
-                context,
-                icon: Icons.menu_book_outlined,
-                label: 'Dua Play',
-                value: settings.duaEnabled,
-                onChanged: (value) async {
-                  await settings.setDuaEnabled(value);
-                  await onAudioSettingsChanged();
-                },
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 54,
-              color: theme.colorScheme.outline.withValues(alpha: 0.25),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.volume_up_outlined,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                  Text(
-                    '${(settings.adhanVolume * 100).round()}%',
-                    style: theme.textTheme.labelSmall,
-                  ),
-                  Slider(
-                    value: settings.adhanVolume,
-                    onChanged: (value) async {
-                      await settings.setAdhanVolume(value);
-                      await onAdhanVolumeChanged(value);
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _audioSwitch(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 18, color: theme.colorScheme.primary),
-        const SizedBox(height: 4),
-        Text(label, style: theme.textTheme.labelSmall),
-        SizedBox(
-          height: 34,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Switch(value: value, onChanged: onChanged),
-          ),
-        ),
-      ],
     );
   }
 

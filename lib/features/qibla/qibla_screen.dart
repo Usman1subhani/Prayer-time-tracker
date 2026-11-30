@@ -91,6 +91,8 @@ class _QiblaScreenState extends State<QiblaScreen> {
       if (heading != null) {
         _heading = heading;
         _sensorMessage = 'Compass sensor active';
+      } else {
+        _sensorMessage = _headingUnavailableMessage();
       }
     });
     _notifyIfAligned(aligned);
@@ -110,10 +112,32 @@ class _QiblaScreenState extends State<QiblaScreen> {
         _heading = heading;
         _sensorMessage = 'Compass sensor active';
       } else {
-        _sensorMessage = 'Calibrating compass sensor';
+        _sensorMessage = _headingUnavailableMessage();
       }
     });
     _notifyIfAligned(aligned);
+  }
+
+  String _headingUnavailableMessage() {
+    final gravityX = _gravityX;
+    final gravityY = _gravityY;
+    final gravityZ = _gravityZ;
+    if (_magnetometer == null ||
+        gravityX == null ||
+        gravityY == null ||
+        gravityZ == null) {
+      return 'Waiting for compass sensor readings';
+    }
+
+    final magnitude = math.sqrt(
+      gravityX * gravityX + gravityY * gravityY + gravityZ * gravityZ,
+    );
+    if (magnitude > 0 &&
+        math.sqrt(1 - math.pow(gravityY / magnitude, 2).clamp(0.0, 1.0)) <
+            0.25) {
+      return 'Lay the phone flat with the screen facing up, then turn it horizontally';
+    }
+    return 'Compass reading is unstable. Move away from magnets and recalibrate';
   }
 
   double? _calculateHeading() {

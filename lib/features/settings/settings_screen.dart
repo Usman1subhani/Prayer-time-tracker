@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/adhan_audio_catalog.dart';
 import '../../core/app_settings.dart';
@@ -23,8 +27,55 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  static final Uri _playStoreUri = Uri.parse(
+    'https://play.google.com/store/apps/details?id=com.usman1subhani.subhani',
+  );
+  static final Uri _privacyPolicyUri = Uri.parse(
+    'https://cgpa-foriqrauni-privacy.netlify.app',
+  );
+  late final Future<PackageInfo> _packageInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    _packageInfo = PackageInfo.fromPlatform();
+  }
+
   Future<void> _requestNotificationPermissions() async {
     await Permission.notification.request();
+  }
+
+  Future<void> _openLink(Uri uri) async {
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        _showMessage('Could not open the link.');
+      }
+    } on PlatformException catch (error) {
+      _showMessage(
+        'Could not open the link: ${error.message ?? 'Unknown error'}',
+      );
+    }
+  }
+
+  Future<void> _shareApp() async {
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(text: 'Try Subhani for prayer times: $_playStoreUri'),
+      );
+      if (result.status == ShareResultStatus.unavailable) {
+        _showMessage('Sharing is unavailable on this device.');
+      }
+    } on PlatformException catch (error) {
+      _showMessage(
+        'Could not share the app: ${error.message ?? 'Unknown error'}',
+      );
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _scheduleNotifications() async {
@@ -63,10 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, _) {
         return CustomScrollView(
           slivers: [
-            const SliverAppBar(
-              title: Text('Settings & Preferences'),
-              pinned: true,
-            ),
+            const SliverAppBar(title: Text('Settings'), pinned: true),
             SliverPadding(
               padding: const EdgeInsets.all(16),
               sliver: SliverList(
@@ -74,7 +122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                     child: Text(
-                      'Customize prayer calculation, audio, alerts and display.',
+                      'Manage your location, prayer times, audio, and app preferences.',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
@@ -95,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: widget.onChangeLocation,
                     ),
                   ),
-                  _sectionTitle(context, 'Prayer calculation'),
+                  _sectionTitle(context, 'Prayer times'),
                   Card(
                     child: Column(
                       children: [
@@ -113,7 +161,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SwitchListTile(
                           title: const Text('Hanafi Asr'),
                           subtitle: const Text(
-                            'Off uses Shafi, Maliki or Hanbali shadow',
+                            'Use the Hanafi method for Asr.',
                           ),
                           value: widget.settings.hanafiAsr,
                           onChanged: (value) =>
@@ -122,7 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         SwitchListTile(
                           title: const Text('Jamaat / mosque mode'),
                           subtitle: const Text(
-                            'Use only when a mosque timetable is explicitly configured',
+                            'Show your mosque’s prayer times.',
                           ),
                           value: widget.settings.jamaatMode,
                           onChanged: (value) async {
@@ -169,38 +217,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             ),
                           ),
-                        ...widget.settings.adjustments.keys.map(
-                          (prayer) => ListTile(
-                            title: Text('$prayer adjustment'),
-                            subtitle: Text(
-                              '${widget.settings.adjustments[prayer]} minutes',
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Decrease',
-                                  onPressed: () =>
-                                      widget.settings.setAdjustment(
-                                        prayer,
-                                        widget.settings.adjustments[prayer]! -
-                                            1,
-                                      ),
-                                  icon: const Icon(Icons.remove),
+                        ExpansionTile(
+                          leading: const Icon(Icons.tune),
+                          title: const Text('Adjust prayer times'),
+                          subtitle: const Text('Move a time by a few minutes'),
+                          children: [
+                            for (final prayer
+                                in widget.settings.adjustments.keys)
+                              ListTile(
+                                title: Text(prayer),
+                                subtitle: Text(
+                                  '${widget.settings.adjustments[prayer]} min',
                                 ),
-                                IconButton(
-                                  tooltip: 'Increase',
-                                  onPressed: () =>
-                                      widget.settings.setAdjustment(
-                                        prayer,
-                                        widget.settings.adjustments[prayer]! +
-                                            1,
-                                      ),
-                                  icon: const Icon(Icons.add),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: 'Decrease by one minute',
+                                      onPressed: () async {
+                                        await widget.settings.setAdjustment(
+                                          prayer,
+                                          widget.settings.adjustments[prayer]! -
+                                              1,
+                                        );
+                                        await _scheduleNotifications();
+                                      },
+                                      icon: const Icon(Icons.remove),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Increase by one minute',
+                                      onPressed: () async {
+                                        await widget.settings.setAdjustment(
+                                          prayer,
+                                          widget.settings.adjustments[prayer]! +
+                                              1,
+                                        );
+                                        await _scheduleNotifications();
+                                      },
+                                      icon: const Icon(Icons.add),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
+                              ),
+                          ],
                         ),
                       ],
                     ),
@@ -256,6 +315,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         SwitchListTile(
                           title: const Text('Prayer notifications'),
+                          subtitle: const Text(
+                            'Remind me when each prayer begins.',
+                          ),
                           value: widget.settings.notificationsEnabled,
                           onChanged: (value) async {
                             await widget.settings.setNotificationsEnabled(
@@ -288,9 +350,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         ListTile(
                           leading: const Icon(Icons.security),
-                          title: const Text('Notification permissions'),
+                          title: const Text('Notification permission'),
                           subtitle: const Text(
-                            'Exact alarms and notifications improve reliability.',
+                            'Allow this app to send prayer reminders.',
                           ),
                           onTap: _requestNotificationPermissions,
                         ),
@@ -319,16 +381,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           widget.settings.setThemeMode(value.first),
                     ),
                   ),
-                  _sectionTitle(context, 'Background limitations'),
+                  _sectionTitle(context, 'About Subhani'),
+                  Card(
+                    child: Column(
+                      children: [
+                        const ListTile(
+                          leading: Icon(Icons.person_outline),
+                          title: Text('Developer'),
+                          subtitle: Text('Usman Subhani'),
+                        ),
+                        const Divider(height: 1, indent: 56),
+                        ListTile(
+                          leading: const Icon(Icons.info_outline),
+                          title: const Text('App version'),
+                          subtitle: FutureBuilder<PackageInfo>(
+                            future: _packageInfo,
+                            builder: (context, snapshot) {
+                              if (snapshot.hasError) {
+                                return const Text(
+                                  'Version could not be loaded.',
+                                );
+                              }
+                              final info = snapshot.data;
+                              if (info == null) return const Text('Loading…');
+                              return Text(
+                                '${info.version} (${info.buildNumber})',
+                              );
+                            },
+                          ),
+                        ),
+                        const Divider(height: 1, indent: 56),
+                        ListTile(
+                          leading: const Icon(Icons.star_outline),
+                          title: const Text('Rate the app'),
+                          subtitle: const Text('Open Subhani on Google Play'),
+                          trailing: const Icon(Icons.open_in_new),
+                          onTap: () => _openLink(_playStoreUri),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.share_outlined),
+                          title: const Text('Share the app'),
+                          subtitle: const Text('Send the Play Store link'),
+                          onTap: _shareApp,
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.privacy_tip_outlined),
+                          title: const Text('Privacy policy'),
+                          subtitle: const Text(
+                            'Temporary link — update before publishing',
+                          ),
+                          trailing: const Icon(Icons.open_in_new),
+                          onTap: () => _openLink(_privacyPolicyUri),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _sectionTitle(context, 'Battery settings'),
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(16),
                       child: Text(
-                        'Android battery optimization or force-stopping the app '
-                        'may prevent scheduled playback. Notifications can be '
-                        'configured through Android settings, but guaranteed '
-                        'background Adhan cannot be promised when the system '
-                        'restricts execution.',
+                        'Android battery restrictions can delay prayer reminders '
+                        'or Adhan playback.',
                       ),
                     ),
                   ),
@@ -346,10 +460,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final theme = Theme.of(context);
     final icon = switch (title) {
       'Location' => Icons.location_on_outlined,
-      'Prayer calculation' => Icons.access_time_rounded,
+      'Prayer times' => Icons.access_time_rounded,
       'Adhan & Dua' => Icons.graphic_eq_rounded,
       'Notifications' => Icons.notifications_none_rounded,
       'Appearance' => Icons.palette_outlined,
+      'About Subhani' => Icons.info_outline,
+      'Battery settings' => Icons.battery_saver_outlined,
       _ => Icons.shield_outlined,
     };
     return Padding(
@@ -359,11 +475,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Icon(icon, size: 18, color: theme.colorScheme.secondary),
           const SizedBox(width: 8),
           Text(
-            title.toUpperCase(),
+            title,
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.onSurface,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.6,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

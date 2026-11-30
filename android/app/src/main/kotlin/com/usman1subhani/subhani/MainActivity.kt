@@ -12,11 +12,6 @@ class MainActivity : FlutterActivity() {
             "com.usman1subhani.subhani/prayer_audio",
         ).setMethodCallHandler { call, result ->
             when (call.method) {
-                "configure" -> {
-                    val arguments = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
-                    PrayerAudioScheduler.configure(this, arguments)
-                    result.success(null)
-                }
                 "schedule" -> {
                     val arguments = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
                     val events = arguments["events"] as? List<*> ?: emptyList<Any>()

@@ -49,24 +49,6 @@ class NotificationService {
     if (_isAndroid) await _audioChannel.invokeMethod<void>('cancel');
   }
 
-  static Future<void> configureAudio({
-    required bool adhanEnabled,
-    required bool duaEnabled,
-    required String adhanMode,
-    required String adhanAudio,
-    required double adhanVolume,
-  }) async {
-    if (_isAndroid) {
-      await _audioChannel.invokeMethod<void>('configure', {
-        'adhanEnabled': adhanEnabled,
-        'duaEnabled': duaEnabled,
-        'adhanMode': adhanMode,
-        'adhanAudio': adhanAudio,
-        'adhanVolume': adhanVolume,
-      });
-    }
-  }
-
   static Future<void> schedulePrayerNotifications({
     required List<PrayerSchedule> schedules,
     required int reminderMinutes,

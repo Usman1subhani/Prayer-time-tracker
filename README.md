@@ -5,13 +5,15 @@ An offline-first Islamic prayer application for Android.
 ## Features
 
 - Local prayer-time calculation with the `adhan` package
-- GPS or manual coordinates
+- GPS with a short city label or manual coordinates
+- GPS coordinates may be resolved to a city through the platform geocoder;
+  disclose this in the privacy policy.
 - Calculation methods and Hanafi/Shafi Asr preferences
 - Per-prayer adjustments and mosque/Jamaat mode
 - Next-prayer countdown and daily schedules
 - Android prayer notifications and reminders
 - Qibla compass
-- Local voice-command assistant
+- Voice assistant marked as coming soon
 - Adhan and Dua settings
 - First-run setup for location, calculation method, Asr preference, and Adhan playback
 - Light, dark, and system themes

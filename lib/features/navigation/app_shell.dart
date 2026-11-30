@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/app_settings.dart';
@@ -11,7 +12,6 @@ import '../assistant/assistant_screen.dart';
 import '../home/home_screen.dart';
 import '../prayer_times/prayer_times_screen.dart';
 import '../qibla/qibla_screen.dart';
-import '../settings/azan_audio_screen.dart';
 import '../settings/settings_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -24,6 +24,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  final Geocoding _geocoding = Geocoding();
   late DateTime _now;
   late final Timer _clock;
   int _selectedIndex = 0;
@@ -38,6 +39,7 @@ class _AppShellState extends State<AppShell> {
       if (mounted) setState(() => _now = DateTime.now());
     });
     _scheduleNotifications();
+    unawaited(_refreshSavedCurrentLocationName());
   }
 
   Future<void> _scheduleNotifications() async {
@@ -69,33 +71,12 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Future<void> _configureAudioVolume(double volume) {
-    return NotificationService.configureAudio(
-      adhanEnabled: widget.settings.adhanEnabled,
-      duaEnabled: widget.settings.duaEnabled,
-      adhanMode: widget.settings.adhanMode,
-      adhanAudio: widget.settings.adhanAudioResourceName,
-      adhanVolume: volume,
-    );
-  }
-
   void _selectTab(int index) {
     if (index == _selectedIndex) return;
     setState(() {
       _tabHistory.add(_selectedIndex);
       _selectedIndex = index;
     });
-  }
-
-  Future<void> _openAudioSettings() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (context) => AzanAudioScreen(
-          settings: widget.settings,
-          onSettingsChanged: _scheduleNotifications,
-        ),
-      ),
-    );
   }
 
   Future<void> _handleSystemBack() async {
@@ -162,12 +143,25 @@ class _AppShellState extends State<AppShell> {
           timeLimit: Duration(seconds: 20),
         ),
       );
+      final locationName = await _reverseGeocode(
+        position.latitude,
+        position.longitude,
+      );
       await widget.settings.setLocation(
-        name: 'Current location',
+        name: locationName ?? 'Current location',
         latitude: position.latitude,
         longitude: position.longitude,
       );
       await _scheduleNotifications();
+      if (locationName == null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Location saved, but the city name could not be found.',
+            ),
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,6 +170,57 @@ class _AppShellState extends State<AppShell> {
         ),
       );
     }
+  }
+
+  Future<String?> _reverseGeocode(double latitude, double longitude) async {
+    try {
+      final placemarks = await _geocoding
+          .placemarkFromCoordinates(latitude, longitude)
+          .timeout(const Duration(seconds: 8));
+      if (placemarks.isEmpty) return null;
+
+      final placemark = placemarks.first;
+      for (final name in [
+        placemark.locality,
+        placemark.subAdministrativeArea,
+        placemark.administrativeArea,
+        placemark.country,
+      ]) {
+        final trimmed = name?.trim();
+        if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+      }
+      return null;
+    } on PlatformException catch (error) {
+      debugPrint('Reverse geocoding failed: ${error.message}');
+      return null;
+    } on TimeoutException {
+      debugPrint('Reverse geocoding timed out.');
+      return null;
+    }
+  }
+
+  Future<void> _refreshSavedCurrentLocationName() async {
+    final latitude = widget.settings.latitude;
+    final longitude = widget.settings.longitude;
+    if (widget.settings.locationName != 'Current location' ||
+        latitude == null ||
+        longitude == null) {
+      return;
+    }
+
+    final locationName = await _reverseGeocode(latitude, longitude);
+    if (locationName == null ||
+        !mounted ||
+        widget.settings.locationName != 'Current location' ||
+        widget.settings.latitude != latitude ||
+        widget.settings.longitude != longitude) {
+      return;
+    }
+    await widget.settings.setLocation(
+      name: locationName,
+      latitude: latitude,
+      longitude: longitude,
+    );
   }
 
   Future<void> _setManualLocation() async {
@@ -300,20 +345,17 @@ class _AppShellState extends State<AppShell> {
         onChangeLocation: _showLocationOptions,
         onShowPrayerTimes: () => _selectTab(1),
         onOpenSettings: () => _selectTab(4),
-        onAudioSettingsChanged: _scheduleNotifications,
-        onAdhanVolumeChanged: _configureAudioVolume,
       ),
       PrayerTimesScreen(
         settings: widget.settings,
         now: _now,
         onOpenSettings: () => _selectTab(4),
-        onOpenAudioSettings: _openAudioSettings,
       ),
       QiblaScreen(
         settings: widget.settings,
         onChangeLocation: _showLocationOptions,
       ),
-      AssistantScreen(settings: widget.settings, now: _now),
+      const AssistantScreen(),
       SettingsScreen(
         settings: widget.settings,
         onChangeLocation: _showLocationOptions,
