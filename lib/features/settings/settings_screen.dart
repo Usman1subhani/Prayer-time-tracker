@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../core/adhan_audio_catalog.dart';
 import '../../core/app_settings.dart';
 import '../../core/notification_service.dart';
 import '../prayer_times/prayer_calculator.dart';
+import 'azan_audio_screen.dart';
+import 'dua_after_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -48,6 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       adhanEnabled: widget.settings.adhanEnabled,
       duaEnabled: widget.settings.duaEnabled,
       adhanMode: widget.settings.adhanMode,
+      adhanAudio: widget.settings.adhanAudioResourceName,
       adhanVolume: widget.settings.adhanVolume,
     );
   }
@@ -59,11 +63,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, _) {
         return CustomScrollView(
           slivers: [
-            const SliverAppBar(title: Text('Settings'), pinned: true),
+            const SliverAppBar(
+              title: Text('Settings & Preferences'),
+              pinned: true,
+            ),
             SliverPadding(
               padding: const EdgeInsets.all(16),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text(
+                      'Customize prayer calculation, audio, alerts and display.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
                   _sectionTitle(context, 'Location'),
                   Card(
                     child: ListTile(
@@ -191,104 +205,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
-                  _sectionTitle(context, 'Adhan'),
+                  _sectionTitle(context, 'Adhan & Dua'),
                   Card(
                     child: Column(
                       children: [
-                        SwitchListTile(
-                          title: const Text('Play Adhan'),
-                          value: widget.settings.adhanEnabled,
-                          onChanged: (value) async {
-                            await widget.settings.setAdhanEnabled(value);
-                            await _scheduleNotifications();
-                          },
-                        ),
-                        RadioGroup<String>(
-                          groupValue: widget.settings.adhanMode,
-                          onChanged: (value) async {
-                            if (value != null) {
-                              await widget.settings.setAdhanMode(value);
-                              await _scheduleNotifications();
-                            }
-                          },
-                          child: Column(
-                            children: [
-                              const RadioListTile<String>(
-                                title: Text('Complete Madina Adhan'),
-                                value: 'complete',
-                              ),
-                              const RadioListTile<String>(
-                                title: Text('Madina Adhan - first two lines'),
-                                value: 'short',
-                              ),
-                            ],
-                          ),
-                        ),
                         ListTile(
-                          title: const Text('Adhan volume'),
-                          subtitle: Slider(
-                            value: widget.settings.adhanVolume,
-                            onChanged: (value) async {
-                              await widget.settings.setAdhanVolume(value);
-                              await NotificationService.configureAudio(
-                                adhanEnabled: widget.settings.adhanEnabled,
-                                duaEnabled: widget.settings.duaEnabled,
-                                adhanMode: widget.settings.adhanMode,
-                                adhanVolume: value,
-                              );
-                            },
+                          leading: const Icon(Icons.volume_up_outlined),
+                          title: const Text('Adhan audio'),
+                          subtitle: Text(
+                            '${widget.settings.adhanEnabled ? 'On' : 'Off'} • '
+                            '${widget.settings.adhanMode == 'short' ? 'First two lines' : 'Complete Adhan'} • '
+                            '${AdhanAudioCatalog.findByAssetPath(widget.settings.adhanAudio)!.label} • '
+                            '${(widget.settings.adhanVolume * 100).round()}% volume',
                           ),
-                          trailing: Text(
-                            '${(widget.settings.adhanVolume * 100).round()}%',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _sectionTitle(context, 'Dua after Adhan'),
-                  Card(
-                    child: Column(
-                      children: [
-                        SwitchListTile(
-                          title: const Text('Enable Dua playback'),
-                          value: widget.settings.duaEnabled,
-                          onChanged: (value) async {
-                            await widget.settings.setDuaEnabled(value);
-                            await _scheduleNotifications();
-                          },
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ '
-                              'وَالصَّلاَةِ الْقَائِمَةِ آتِ مُحَمَّداً '
-                              'الْوَسِيلَةَ وَالْفَضِيلَةَ',
-                              textDirection: TextDirection.rtl,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) => AzanAudioScreen(
+                                settings: widget.settings,
+                                onSettingsChanged: _scheduleNotifications,
                               ),
                             ),
                           ),
                         ),
-                        const ListTile(
-                          title: Text('English'),
+                        const Divider(height: 1, indent: 56),
+                        ListTile(
+                          leading: const Icon(Icons.menu_book_outlined),
+                          title: const Text('Dua after Adhan'),
                           subtitle: Text(
-                            'O Allah, Lord of this perfect call and the prayer about to begin, grant Muhammad the Wasilah and excellence.',
+                            widget.settings.duaEnabled
+                                ? 'Automatic playback on'
+                                : 'Automatic playback off',
                           ),
-                        ),
-                        const ListTile(
-                          title: Text('Urdu'),
-                          subtitle: Text(
-                            'اے اللہ! اس مکمل پکار اور قائم ہونے والی نماز کے رب، محمد ﷺ کو وسیلہ اور فضیلہ عطا فرما۔',
-                            textDirection: TextDirection.rtl,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) => DuaAfterScreen(
+                                settings: widget.settings,
+                                onSettingsChanged: _scheduleNotifications,
+                              ),
+                            ),
                           ),
-                        ),
-                        const ListTile(
-                          title: Text('Dua recording'),
-                          subtitle: Text('Dua After Azan'),
                         ),
                       ],
                     ),
@@ -386,12 +343,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _sectionTitle(BuildContext context, String title) {
+    final theme = Theme.of(context);
+    final icon = switch (title) {
+      'Location' => Icons.location_on_outlined,
+      'Prayer calculation' => Icons.access_time_rounded,
+      'Adhan & Dua' => Icons.graphic_eq_rounded,
+      'Notifications' => Icons.notifications_none_rounded,
+      'Appearance' => Icons.palette_outlined,
+      _ => Icons.shield_outlined,
+    };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.bold),
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: theme.colorScheme.secondary),
+          const SizedBox(width: 8),
+          Text(
+            title.toUpperCase(),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
       ),
     );
   }

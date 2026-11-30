@@ -69,12 +69,29 @@ class PrayerAudioService : Service() {
         player = null
         val audio = mutableListOf<Int>()
         if (adhanEnabled) {
-            val resource = if (preferences.getString("adhanMode", "complete") == "short") {
-                R.raw.azan_madina_two_lines
+            val resourceName = preferences.getString("adhanAudio", null)
+            val resource = if (resourceName == null) {
+                if (preferences.getString("adhanMode", "complete") == "short") {
+                    R.raw.azan_madina_two_lines
+                } else {
+                    R.raw.azan_madina_complete
+                }
             } else {
-                R.raw.azan_madina_complete
+                when (resourceName) {
+                    "al_aqsa_azan_complete" -> R.raw.al_aqsa_azan_complete
+                    "faisal_masjid_azan_complete" -> R.raw.faisal_masjid_azan_complete
+                    "makkah_azaan_complete" -> R.raw.makkah_azaan_complete
+                    "makkah_azaan2_complete" -> R.raw.makkah_azaan2_complete
+                    "al_aqsa_azan_two_lines" -> R.raw.al_aqsa_azan_two_lines
+                    "makkah_azaan_two_lines" -> R.raw.makkah_azaan_two_lines
+                    else -> 0
+                }
             }
-            audio.add(resource)
+            if (resource != 0) {
+                audio.add(resource)
+            } else {
+                Log.e("PrayerAudioService", "Unknown Adhan audio resource: $resourceName")
+            }
             adhanVolume = preferences.getFloat("adhanVolume", 1f).coerceIn(0f, 1f)
         }
         if (duaEnabled) audio.add(R.raw.dua_after_azan)

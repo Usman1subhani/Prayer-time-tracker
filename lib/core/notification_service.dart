@@ -53,6 +53,7 @@ class NotificationService {
     required bool adhanEnabled,
     required bool duaEnabled,
     required String adhanMode,
+    required String adhanAudio,
     required double adhanVolume,
   }) async {
     if (_isAndroid) {
@@ -60,6 +61,7 @@ class NotificationService {
         'adhanEnabled': adhanEnabled,
         'duaEnabled': duaEnabled,
         'adhanMode': adhanMode,
+        'adhanAudio': adhanAudio,
         'adhanVolume': adhanVolume,
       });
     }
@@ -71,6 +73,7 @@ class NotificationService {
     required bool adhanEnabled,
     required bool duaEnabled,
     required String adhanMode,
+    required String adhanAudio,
     required double adhanVolume,
   }) async {
     await initialize();
@@ -86,6 +89,7 @@ class NotificationService {
         'adhanEnabled': adhanEnabled,
         'duaEnabled': duaEnabled,
         'adhanMode': adhanMode,
+        'adhanAudio': adhanAudio,
         'adhanVolume': adhanVolume,
       });
     }

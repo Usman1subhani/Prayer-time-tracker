@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/app_settings.dart';
@@ -10,6 +11,7 @@ import '../assistant/assistant_screen.dart';
 import '../home/home_screen.dart';
 import '../prayer_times/prayer_times_screen.dart';
 import '../qibla/qibla_screen.dart';
+import '../settings/azan_audio_screen.dart';
 import '../settings/settings_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -25,6 +27,8 @@ class _AppShellState extends State<AppShell> {
   late DateTime _now;
   late final Timer _clock;
   int _selectedIndex = 0;
+  final List<int> _tabHistory = [];
+  bool _exitDialogOpen = false;
 
   @override
   void initState() {
@@ -60,8 +64,71 @@ class _AppShellState extends State<AppShell> {
       adhanEnabled: widget.settings.adhanEnabled,
       duaEnabled: widget.settings.duaEnabled,
       adhanMode: widget.settings.adhanMode,
+      adhanAudio: widget.settings.adhanAudioResourceName,
       adhanVolume: widget.settings.adhanVolume,
     );
+  }
+
+  Future<void> _configureAudioVolume(double volume) {
+    return NotificationService.configureAudio(
+      adhanEnabled: widget.settings.adhanEnabled,
+      duaEnabled: widget.settings.duaEnabled,
+      adhanMode: widget.settings.adhanMode,
+      adhanAudio: widget.settings.adhanAudioResourceName,
+      adhanVolume: volume,
+    );
+  }
+
+  void _selectTab(int index) {
+    if (index == _selectedIndex) return;
+    setState(() {
+      _tabHistory.add(_selectedIndex);
+      _selectedIndex = index;
+    });
+  }
+
+  Future<void> _openAudioSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (context) => AzanAudioScreen(
+          settings: widget.settings,
+          onSettingsChanged: _scheduleNotifications,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleSystemBack() async {
+    if (_tabHistory.isNotEmpty) {
+      setState(() => _selectedIndex = _tabHistory.removeLast());
+      return;
+    }
+    if (_selectedIndex != 0) {
+      setState(() => _selectedIndex = 0);
+      return;
+    }
+    if (_exitDialogOpen || !mounted) return;
+
+    _exitDialogOpen = true;
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Exit Subhani?'),
+        content: const Text('Are you sure you want to exit the app?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Exit'),
+          ),
+        ],
+      ),
+    );
+    _exitDialogOpen = false;
+    if (shouldExit == true && mounted) await SystemNavigator.pop();
   }
 
   @override
@@ -231,9 +298,21 @@ class _AppShellState extends State<AppShell> {
         settings: widget.settings,
         now: _now,
         onChangeLocation: _showLocationOptions,
+        onShowPrayerTimes: () => _selectTab(1),
+        onOpenSettings: () => _selectTab(4),
+        onAudioSettingsChanged: _scheduleNotifications,
+        onAdhanVolumeChanged: _configureAudioVolume,
       ),
-      PrayerTimesScreen(settings: widget.settings, now: _now),
-      QiblaScreen(settings: widget.settings),
+      PrayerTimesScreen(
+        settings: widget.settings,
+        now: _now,
+        onOpenSettings: () => _selectTab(4),
+        onOpenAudioSettings: _openAudioSettings,
+      ),
+      QiblaScreen(
+        settings: widget.settings,
+        onChangeLocation: _showLocationOptions,
+      ),
       AssistantScreen(settings: widget.settings, now: _now),
       SettingsScreen(
         settings: widget.settings,
@@ -244,12 +323,17 @@ class _AppShellState extends State<AppShell> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(index: _selectedIndex, children: screens),
+        child: PopScope<Object?>(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_handleSystemBack());
+          },
+          child: IndexedStack(index: _selectedIndex, children: screens),
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
+        onDestinationSelected: _selectTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),

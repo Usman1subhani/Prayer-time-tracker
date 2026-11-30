@@ -1,11 +1,11 @@
 {
-    "name": "azan_app",
-    "short_name": "azan_app",
+    "name": "Subhani",
+    "short_name": "Subhani",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Prayer times, Adhan, Dua and Qibla direction.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

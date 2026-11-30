@@ -8,19 +8,27 @@ class HomeScreen extends StatelessWidget {
     required this.settings,
     required this.now,
     required this.onChangeLocation,
+    required this.onShowPrayerTimes,
+    required this.onOpenSettings,
+    required this.onAudioSettingsChanged,
+    required this.onAdhanVolumeChanged,
     super.key,
   });
 
   final AppSettings settings;
   final DateTime now;
   final VoidCallback onChangeLocation;
+  final VoidCallback onShowPrayerTimes;
+  final VoidCallback onOpenSettings;
+  final Future<void> Function() onAudioSettingsChanged;
+  final Future<void> Function(double) onAdhanVolumeChanged;
 
-  PrayerSchedule? get _schedule {
+  PrayerSchedule? _scheduleFor(DateTime date) {
     if (settings.latitude == null || settings.longitude == null) return null;
     var schedule = PrayerCalculator.calculate(
       latitude: settings.latitude!,
       longitude: settings.longitude!,
-      date: now,
+      date: date,
       method: settings.calculationMethod,
       hanafiAsr: settings.hanafiAsr,
       adjustments: settings.adjustments,
@@ -36,134 +44,775 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final schedule = _schedule;
-    final next = schedule?.nextPrayerAfter(now);
-    final remaining = next == null ? null : next.time.difference(now);
+    final today = _scheduleFor(now);
+    final tomorrow = _scheduleFor(DateTime(now.year, now.month, now.day + 1));
+    final todaysNext = today?.nextPrayerAfter(now);
+    final nextPrayer = todaysNext ?? tomorrow?.prayers.first;
+    final nextIsTomorrow = todaysNext == null && nextPrayer != null;
 
     return CustomScrollView(
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-          sliver: SliverToBoxAdapter(
+          sliver: SliverToBoxAdapter(child: _header(context)),
+        ),
+        if (today == null)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: _locationPrompt(context),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                _upcomingPrayerCard(context, today, nextPrayer, nextIsTomorrow),
+                const SizedBox(height: 14),
+                _audioPreferences(context),
+                const SizedBox(height: 22),
+                _scheduleHeading(context),
+                const SizedBox(height: 10),
+                _dailySchedule(context, today, nextPrayer, nextIsTomorrow),
+                const SizedBox(height: 16),
+                _nightPrayerTimes(context, today, tomorrow),
+                const SizedBox(height: 16),
+                _qiblaCard(context),
+              ]),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    final theme = Theme.of(context);
+    final isFriday = now.weekday == DateTime.friday;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.auto_awesome, color: theme.colorScheme.secondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SUBHANI SANCTUARY',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.secondary,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
+                  Text('Home', style: theme.textTheme.titleLarge),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Settings',
+              onPressed: onOpenSettings,
+              icon: const Icon(Icons.notifications_none_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        InkWell(
+          onTap: onChangeLocation,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
+              children: [
+                Icon(
+                  Icons.location_on_outlined,
+                  color: theme.colorScheme.secondary,
+                  size: 20,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    settings.locationName ?? 'Set your location',
+                    style: theme.textTheme.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                _smallBadge(
+                  context,
+                  Icons.circle,
+                  settings.locationName == 'Current location'
+                      ? 'Auto-GPS Sync'
+                      : 'Location set',
+                  theme.colorScheme.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Icon(
+              Icons.calendar_today_outlined,
+              size: 15,
+              color: theme.colorScheme.secondary,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              _dateLabel(now),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const Spacer(),
+            if (isFriday)
+              _smallBadge(
+                context,
+                Icons.star_outline,
+                'Jumu’ah Day',
+                theme.colorScheme.secondary,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _upcomingPrayerCard(
+    BuildContext context,
+    PrayerSchedule today,
+    PrayerTimeEntry? next,
+    bool nextIsTomorrow,
+  ) {
+    final theme = Theme.of(context);
+    if (next == null) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: Text('Prayer times are unavailable for this date.'),
+        ),
+      );
+    }
+    final remaining = next.time.difference(now);
+    final previous = today.prayers
+        .where((prayer) => !prayer.time.isAfter(now))
+        .toList();
+    final start = previous.isEmpty ? now : previous.last.time;
+    final interval = next.time.difference(start).inSeconds;
+    final progress = interval <= 0
+        ? 0.0
+        : now.difference(start).inSeconds / interval;
+    final jamaatTime = settings.jamaatMode
+        ? settings.jamaatTimes[next.name]
+        : null;
+
+    return Card(
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
+                const SizedBox(width: 7),
+                Text(
+                  'UPCOMING PRAYER',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.secondary,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const Spacer(),
+                _smallBadge(
+                  context,
+                  Icons.circle,
+                  settings.notificationsEnabled && settings.adhanEnabled
+                      ? 'Live Azan Sync'
+                      : 'Azan playback off',
+                  theme.colorScheme.primary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Assalamu Alaikum',
-                        style: Theme.of(context).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              next.name,
+                              style: theme.textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _arabicName(next.name),
+                            textDirection: TextDirection.rtl,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: theme.colorScheme.secondary,
+                            ),
+                          ),
+                        ],
                       ),
-                      TextButton.icon(
-                        onPressed: onChangeLocation,
-                        icon: const Icon(Icons.location_on_outlined, size: 18),
-                        label: Text(
-                          settings.locationName ?? 'Set your location',
+                      Text(
+                        nextIsTomorrow
+                            ? 'Tomorrow'
+                            : _prayerDescription(next.name),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        _formatTime(next.time),
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.notifications_none),
+                const SizedBox(width: 10),
+                Container(
+                  width: 124,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Time remaining', style: theme.textTheme.labelSmall),
+                      const SizedBox(height: 8),
+                      Text(
+                        _formatCountdown(remaining),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      LinearProgressIndicator(
+                        value: progress.clamp(0.0, 1.0),
+                        minHeight: 4,
+                        borderRadius: BorderRadius.circular(4),
+                        color: theme.colorScheme.primary,
+                        backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
+            if (jamaatTime != null && jamaatTime.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Jamaat scheduled at ${_formatSavedTime(jamaatTime)}',
+                  style: theme.textTheme.labelMedium,
+                ),
+              ),
+            ],
+          ],
         ),
-        SliverPadding(
-          padding: const EdgeInsets.all(20),
-          sliver: SliverToBoxAdapter(
-            child: Card(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(22),
-                child: next == null
-                    ? const Text('All prayers are complete for today.')
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Next prayer',
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            next.name,
-                            style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _formatTime(next.time),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 14),
-                          LinearProgressIndicator(
-                            value: _progress(now, schedule, next),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(_remainingText(remaining)),
-                        ],
-                      ),
+      ),
+    );
+  }
+
+  Widget _audioPreferences(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: _audioSwitch(
+                context,
+                icon: Icons.notifications_active_outlined,
+                label: 'Auto Adhan',
+                value: settings.adhanEnabled,
+                onChanged: (value) async {
+                  await settings.setAdhanEnabled(value);
+                  await onAudioSettingsChanged();
+                },
               ),
             ),
-          ),
-        ),
-        if (schedule != null)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final prayer = schedule.prayers[index];
-                final isNext = next?.name == prayer.name;
-                return Card(
-                  color: isNext
-                      ? Theme.of(context).colorScheme.secondaryContainer
-                      : null,
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      child: Icon(_prayerIcon(prayer.name)),
-                    ),
-                    title: Text(
-                      prayer.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    trailing: Text(
-                      _formatTime(prayer.time),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                );
-              }, childCount: schedule.prayers.length),
+            Container(
+              width: 1,
+              height: 54,
+              color: theme.colorScheme.outline.withValues(alpha: 0.25),
             ),
-          ),
-        if (schedule == null)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(
+            Expanded(
+              child: _audioSwitch(
+                context,
+                icon: Icons.menu_book_outlined,
+                label: 'Dua Play',
+                value: settings.duaEnabled,
+                onChanged: (value) async {
+                  await settings.setDuaEnabled(value);
+                  await onAudioSettingsChanged();
+                },
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 54,
+              color: theme.colorScheme.outline.withValues(alpha: 0.25),
+            ),
+            Expanded(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.location_off_outlined, size: 48),
-                  const SizedBox(height: 12),
-                  const Text('Location is required'),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: onChangeLocation,
-                    child: const Text('Choose location'),
+                  Icon(
+                    Icons.volume_up_outlined,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  Text(
+                    '${(settings.adhanVolume * 100).round()}%',
+                    style: theme.textTheme.labelSmall,
+                  ),
+                  Slider(
+                    value: settings.adhanVolume,
+                    onChanged: (value) async {
+                      await settings.setAdhanVolume(value);
+                      await onAdhanVolumeChanged(value);
+                    },
                   ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _audioSwitch(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: theme.colorScheme.primary),
+        const SizedBox(height: 4),
+        Text(label, style: theme.textTheme.labelSmall),
+        SizedBox(
+          height: 34,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Switch(value: value, onChanged: onChanged),
           ),
+        ),
       ],
     );
+  }
+
+  Widget _scheduleHeading(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Today’s Schedule',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        if (settings.hanafiAsr)
+          _smallBadge(context, Icons.tune, 'Hanafi', theme.colorScheme.primary),
+        TextButton(
+          onPressed: onShowPrayerTimes,
+          child: const Text('Full schedule  ›'),
+        ),
+      ],
+    );
+  }
+
+  Widget _dailySchedule(
+    BuildContext context,
+    PrayerSchedule schedule,
+    PrayerTimeEntry? next,
+    bool nextIsTomorrow,
+  ) {
+    final rows = <Widget>[
+      _scheduleRow(
+        context,
+        name: 'Fajr',
+        subtitle: _rowSubtitle('Fajr', next, nextIsTomorrow),
+        time: schedule.prayers.firstWhere((item) => item.name == 'Fajr').time,
+        isNext: !nextIsTomorrow && next?.name == 'Fajr',
+        isPast: schedule.prayers
+            .firstWhere((item) => item.name == 'Fajr')
+            .time
+            .isBefore(now),
+      ),
+      _scheduleRow(
+        context,
+        name: 'Sunrise',
+        subtitle: 'Sunrise',
+        time: schedule.sunrise,
+        isNext: false,
+        isPast: schedule.sunrise.isBefore(now),
+      ),
+      for (final prayer in schedule.prayers.where(
+        (prayer) => prayer.name != 'Fajr',
+      ))
+        _scheduleRow(
+          context,
+          name: prayer.name,
+          subtitle: _rowSubtitle(prayer.name, next, nextIsTomorrow),
+          time: prayer.time,
+          isNext: !nextIsTomorrow && next?.name == prayer.name,
+          isPast: prayer.time.isBefore(now),
+        ),
+    ];
+    return Card(
+      child: Column(
+        children: [
+          for (var index = 0; index < rows.length; index++) ...[
+            rows[index],
+            if (index != rows.length - 1)
+              Divider(
+                height: 1,
+                indent: 64,
+                color: Theme.of(context).colorScheme.outline
+                    .withValues(alpha: 0.18),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _scheduleRow(
+    BuildContext context, {
+    required String name,
+    required String subtitle,
+    required DateTime time,
+    required bool isNext,
+    required bool isPast,
+  }) {
+    final theme = Theme.of(context);
+    final jamaatTime = settings.jamaatMode ? settings.jamaatTimes[name] : null;
+    final iconColor = name == 'Sunrise'
+        ? theme.colorScheme.secondary
+        : isNext
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.primary;
+    return Container(
+      color: isNext ? theme.colorScheme.primaryContainer : null,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: isNext
+                ? theme.colorScheme.primary
+                : theme.colorScheme.surfaceContainerHigh,
+            child: Icon(_prayerIcon(name), size: 18, color: iconColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _arabicName(name),
+                      textDirection: TextDirection.rtl,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.secondary,
+                      ),
+                    ),
+                    if (isNext) ...[
+                      const SizedBox(width: 6),
+                      _smallBadge(
+                        context,
+                        Icons.circle,
+                        'NEXT',
+                        theme.colorScheme.primary,
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  jamaatTime != null && jamaatTime.isNotEmpty
+                      ? 'Jamaat ${_formatSavedTime(jamaatTime)}'
+                      : subtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _formatTime(time),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isNext ? theme.colorScheme.primary : null,
+                ),
+              ),
+              if (isPast && !isNext)
+                Text(
+                  'Passed',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _rowSubtitle(String name, PrayerTimeEntry? next, bool nextIsTomorrow) {
+    if (!nextIsTomorrow && next != null && next.name == name) {
+      return 'In ${_shortRemaining(next.time.difference(now))}';
+    }
+    switch (name) {
+      case 'Fajr':
+        return 'Dawn';
+      case 'Dhuhr':
+        return 'Midday';
+      case 'Asr':
+        return 'Afternoon';
+      case 'Maghrib':
+        return 'Sunset';
+      default:
+        return 'Night prayer';
+    }
+  }
+
+  Widget _nightPrayerTimes(
+    BuildContext context,
+    PrayerSchedule today,
+    PrayerSchedule? tomorrow,
+  ) {
+    if (tomorrow == null) return const SizedBox.shrink();
+    final sunset = today.calculatedPrayers
+        .firstWhere((prayer) => prayer.name == 'Maghrib')
+        .time;
+    final nextFajr = tomorrow.calculatedPrayers.first.time;
+    final nightMinutes = nextFajr.difference(sunset).inMinutes;
+    if (nightMinutes <= 0) return const SizedBox.shrink();
+    final midnight = sunset.add(Duration(minutes: nightMinutes ~/ 2));
+    final lastThird = sunset.add(Duration(minutes: nightMinutes * 2 ~/ 3));
+    return Row(
+      children: [
+        Expanded(
+          child: _nightTimeCard(
+            context,
+            'Islamic midnight',
+            midnight,
+            Icons.nightlight_outlined,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _nightTimeCard(
+            context,
+            'Last third',
+            lastThird,
+            Icons.auto_awesome_outlined,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _nightTimeCard(
+    BuildContext context,
+    String title,
+    DateTime time,
+    IconData icon,
+  ) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: theme.colorScheme.secondary),
+            const SizedBox(height: 8),
+            Text(title, style: theme.textTheme.labelMedium),
+            const SizedBox(height: 4),
+            Text(
+              _formatTime(time),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _qiblaCard(BuildContext context) {
+    final theme = Theme.of(context);
+    if (settings.latitude == null || settings.longitude == null) {
+      return const SizedBox.shrink();
+    }
+    final bearing = qiblaBearing(settings.latitude!, settings.longitude!);
+    return Card(
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: theme.colorScheme.primaryContainer,
+          foregroundColor: theme.colorScheme.primary,
+          child: const Icon(Icons.explore_outlined),
+        ),
+        title: const Text('Qibla direction'),
+        subtitle: Text(settings.locationName ?? 'Current location'),
+        trailing: Text(
+          '${bearing.round()}° ${_cardinalDirection(bearing)}',
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.secondary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _locationPrompt(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.location_off_outlined,
+              size: 52,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 14),
+            Text('Set your prayer location', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              'Prayer times and Qibla direction are calculated for your location.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: onChangeLocation,
+              child: const Text('Choose location'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _smallBadge(
+    BuildContext context,
+    IconData icon,
+    String label,
+    Color color,
+  ) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 9, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _dateLabel(DateTime date) {
+    const weekdays = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
   }
 
   static String _formatTime(DateTime time) {
@@ -176,40 +825,81 @@ class HomeScreen extends StatelessWidget {
     return '$hour:$minute ${time.hour >= 12 ? 'PM' : 'AM'}';
   }
 
-  static String _remainingText(Duration? remaining) {
-    if (remaining == null) return '';
-    final hours = remaining.inHours;
-    final minutes = remaining.inMinutes.remainder(60);
-    return hours > 0
-        ? 'Remaining  $hours hr $minutes min'
-        : 'Remaining  $minutes min';
+  static String _formatSavedTime(String value) {
+    final parts = value.split(':');
+    if (parts.length != 2) return value;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return value;
+    final hourLabel = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+    return '$hourLabel:${minute.toString().padLeft(2, '0')} '
+        '${hour >= 12 ? 'PM' : 'AM'}';
   }
 
-  static double _progress(
-    DateTime now,
-    PrayerSchedule? schedule,
-    PrayerTimeEntry next,
-  ) {
-    if (schedule == null) return 0;
-    final index = schedule.prayers.indexWhere((item) => item.name == next.name);
-    if (index <= 0) return 0.5;
-    final start = schedule.prayers[index - 1].time;
-    final total = next.time.difference(start).inSeconds;
-    if (total <= 0) return 0;
-    final elapsed = now.difference(start).inSeconds;
-    return (elapsed / total).clamp(0.0, 1.0);
+  static String _formatCountdown(Duration remaining) {
+    final seconds = remaining.inSeconds.clamp(0, 86400 * 2);
+    final hours = (seconds ~/ 3600).toString().padLeft(2, '0');
+    final minutes = ((seconds ~/ 60) % 60).toString().padLeft(2, '0');
+    final remainder = (seconds % 60).toString().padLeft(2, '0');
+    return '$hours:$minutes:$remainder';
+  }
+
+  static String _shortRemaining(Duration remaining) {
+    if (remaining.inHours > 0) {
+      return '${remaining.inHours}h ${remaining.inMinutes.remainder(60)}m';
+    }
+    return '${remaining.inMinutes}m';
+  }
+
+  static String _prayerDescription(String name) {
+    switch (name) {
+      case 'Fajr':
+        return 'Dawn prayer';
+      case 'Dhuhr':
+        return 'Midday prayer';
+      case 'Asr':
+        return 'Afternoon prayer';
+      case 'Maghrib':
+        return 'Sunset prayer';
+      default:
+        return 'Night prayer';
+    }
+  }
+
+  static String _arabicName(String name) {
+    switch (name) {
+      case 'Fajr':
+        return 'الفجر';
+      case 'Dhuhr':
+        return 'الظهر';
+      case 'Asr':
+        return 'العصر';
+      case 'Maghrib':
+        return 'المغرب';
+      case 'Sunrise':
+        return 'الشروق';
+      default:
+        return 'العشاء';
+    }
+  }
+
+  static String _cardinalDirection(double bearing) {
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    return directions[((bearing + 22.5) ~/ 45) % directions.length];
   }
 
   static IconData _prayerIcon(String name) {
     switch (name) {
       case 'Fajr':
         return Icons.wb_twilight;
+      case 'Sunrise':
+        return Icons.wb_sunny_outlined;
       case 'Dhuhr':
         return Icons.wb_sunny_outlined;
       case 'Asr':
-        return Icons.light_mode_outlined;
+        return Icons.hourglass_bottom_rounded;
       case 'Maghrib':
-        return Icons.nights_stay_outlined;
+        return Icons.wb_twilight;
       default:
         return Icons.dark_mode_outlined;
     }

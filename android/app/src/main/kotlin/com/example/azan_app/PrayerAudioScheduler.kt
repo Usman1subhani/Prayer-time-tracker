@@ -24,12 +24,15 @@ internal object PrayerAudioScheduler {
             ?: throw IllegalArgumentException("Missing Dua playback preference")
         val adhanMode = arguments["adhanMode"] as? String
             ?: throw IllegalArgumentException("Missing Adhan mode")
+        val adhanAudio = arguments["adhanAudio"] as? String
+            ?: throw IllegalArgumentException("Missing Adhan audio selection")
         val adhanVolume = (arguments["adhanVolume"] as? Number)?.toFloat()
             ?: throw IllegalArgumentException("Missing Adhan volume")
         preferences.edit()
             .putBoolean("adhanEnabled", adhanEnabled)
             .putBoolean("duaEnabled", duaEnabled)
             .putString("adhanMode", adhanMode)
+            .putString("adhanAudio", adhanAudio)
             .putFloat("adhanVolume", adhanVolume.coerceIn(0f, 1f))
             .apply()
     }

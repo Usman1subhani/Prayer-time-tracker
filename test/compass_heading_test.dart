@@ -1,0 +1,53 @@
+import 'package:azan_app/features/qibla/compass_heading.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('compass heading reports north and east when held level', () {
+    final north = tiltCompensatedCompassHeading(
+      magneticX: 0,
+      magneticY: 30,
+      magneticZ: 40,
+      gravityX: 0,
+      gravityY: 0,
+      gravityZ: 9.8,
+    );
+    final east = tiltCompensatedCompassHeading(
+      magneticX: -30,
+      magneticY: 0,
+      magneticZ: 40,
+      gravityX: 0,
+      gravityY: 0,
+      gravityZ: 9.8,
+    );
+
+    expect(north, closeTo(0, 0.001));
+    expect(east, closeTo(90, 0.001));
+  });
+
+  test('compass heading remains correct when the phone is tilted', () {
+    final heading = tiltCompensatedCompassHeading(
+      magneticX: 0,
+      magneticY: 30,
+      magneticZ: 40,
+      gravityX: 0,
+      gravityY: 5,
+      gravityZ: 8,
+    );
+
+    expect(heading, closeTo(0, 0.001));
+  });
+
+  test('returns no heading when sensor vectors cannot determine north', () {
+    expect(
+      tiltCompensatedCompassHeading(
+        magneticX: 0,
+        magneticY: 0,
+        magneticZ: 0,
+        gravityX: 0,
+        gravityY: 0,
+        gravityZ: 9.8,
+      ),
+      isNull,
+    );
+  });
+}

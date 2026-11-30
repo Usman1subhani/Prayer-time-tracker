@@ -15,7 +15,7 @@ class AzanApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: settings,
       builder: (context, _) => MaterialApp(
-        title: 'Noor',
+        title: 'Subhani',
         debugShowCheckedModeBanner: false,
         themeMode: settings.themeMode,
         theme: AppTheme.light(),

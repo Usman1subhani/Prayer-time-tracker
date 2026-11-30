@@ -20,6 +20,8 @@ void main() {
       'Maghrib',
       'Isha',
     ]);
+    expect(schedule.sunrise.isAfter(schedule.prayers.first.time), isTrue);
+    expect(schedule.sunrise.isBefore(schedule.prayers[1].time), isTrue);
   });
 
   test('calculates prayer schedules across the requested date range', () {
@@ -74,5 +76,6 @@ void main() {
     expect(schedule.prayers.first.time.minute, 20);
     expect(schedule.prayers[1].time.hour, 13);
     expect(schedule.prayers[1].time.minute, 15);
+    expect(schedule.calculatedPrayers, calculated.prayers);
   });
 }

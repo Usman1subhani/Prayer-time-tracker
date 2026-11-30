@@ -268,7 +268,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 28),
           Text(
-            'NOOR',
+            'SUBHANI',
             style: theme.textTheme.headlineMedium?.copyWith(
               letterSpacing: 8,
               fontWeight: FontWeight.w800,
@@ -362,7 +362,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Set your location and prayer preferences to make Noor yours.',
+            'Set your location and prayer preferences to make Subhani yours.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -515,7 +515,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         FilledButton.icon(
           onPressed: _finishSetup,
           icon: const Icon(Icons.check),
-          label: const Text('Complete setup & enter Noor'),
+          label: const Text('Complete setup & enter Subhani'),
         ),
         TextButton(
           onPressed: () => _goToPage(1),

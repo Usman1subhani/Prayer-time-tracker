@@ -10,10 +10,17 @@ class PrayerTimeEntry {
 }
 
 class PrayerSchedule {
-  const PrayerSchedule({required this.date, required this.prayers});
+  const PrayerSchedule({
+    required this.date,
+    required this.sunrise,
+    required this.prayers,
+    required this.calculatedPrayers,
+  });
 
   final DateTime date;
+  final DateTime sunrise;
   final List<PrayerTimeEntry> prayers;
+  final List<PrayerTimeEntry> calculatedPrayers;
 
   PrayerTimeEntry? nextPrayerAfter(DateTime time) {
     for (final prayer in prayers) {
@@ -68,15 +75,19 @@ class PrayerCalculator {
       parameters,
     );
 
+    final prayers = [
+      PrayerTimeEntry('Fajr', times.fajr),
+      PrayerTimeEntry('Dhuhr', times.dhuhr),
+      PrayerTimeEntry('Asr', times.asr),
+      PrayerTimeEntry('Maghrib', times.maghrib),
+      PrayerTimeEntry('Isha', times.isha),
+    ];
+
     return PrayerSchedule(
       date: DateTime(date.year, date.month, date.day),
-      prayers: [
-        PrayerTimeEntry('Fajr', times.fajr),
-        PrayerTimeEntry('Dhuhr', times.dhuhr),
-        PrayerTimeEntry('Asr', times.asr),
-        PrayerTimeEntry('Maghrib', times.maghrib),
-        PrayerTimeEntry('Isha', times.isha),
-      ],
+      sunrise: times.sunrise,
+      prayers: prayers,
+      calculatedPrayers: prayers,
     );
   }
 
@@ -136,7 +147,12 @@ class PrayerCalculator {
       );
     }).toList();
 
-    return PrayerSchedule(date: schedule.date, prayers: prayers);
+    return PrayerSchedule(
+      date: schedule.date,
+      sunrise: schedule.sunrise,
+      prayers: prayers,
+      calculatedPrayers: schedule.calculatedPrayers,
+    );
   }
 
   static CalculationMethod _calculationMethod(String method) {
