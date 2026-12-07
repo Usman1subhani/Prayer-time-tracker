@@ -393,6 +393,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final logoSize = compact ? 92.0 : 124.0;
     final gold = theme.colorScheme.secondary;
     final muted = theme.colorScheme.onSurfaceVariant;
+    final isDark = theme.brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.fromLTRB(22, 0, 22, compact ? 14 : 20),
       child: Column(
@@ -412,9 +413,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
                           colors: [
-                            const Color(0xFF10B981).withValues(alpha: 0.28),
-                            const Color(0xFFD4AF37).withValues(alpha: 0.2),
-                            const Color(0xFFD4AF37).withValues(alpha: 0),
+                            theme.colorScheme.primary.withValues(
+                              alpha: isDark ? 0.28 : 0.12,
+                            ),
+                            gold.withValues(alpha: isDark ? 0.2 : 0.1),
+                            gold.withValues(alpha: 0),
                           ],
                           stops: const [0, 0.56, 1],
                         ),
@@ -423,7 +426,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(26),
                       child: Image.asset(
-                        'lib/assets/Images/subhani_logo.png',
+                        isDark
+                            ? 'lib/assets/Images/subhani_logo.png'
+                            : 'lib/assets/Images/subhani_logo_light.png',
                         width: logoSize,
                         height: logoSize,
                         fit: BoxFit.cover,
@@ -519,15 +524,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  const Color(0xFF10B981).withValues(alpha: 0),
-                  const Color(0xFF10B981),
-                  const Color(0xFF10B981).withValues(alpha: 0),
+                  theme.colorScheme.primary.withValues(alpha: 0),
+                  theme.colorScheme.primary,
+                  theme.colorScheme.primary.withValues(alpha: 0),
                 ],
               ),
               borderRadius: BorderRadius.circular(3),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.35),
                   blurRadius: 10,
                 ),
               ],
@@ -549,6 +554,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _verseCard(BuildContext context, Color gold, {required bool compact}) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return ClipRRect(
       borderRadius: BorderRadius.circular(30),
       child: BackdropFilter(
@@ -562,7 +568,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           decoration: BoxDecoration(
             color: theme.colorScheme.surface.withValues(alpha: 0.78),
             borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : theme.colorScheme.outline.withValues(alpha: 0.24),
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -603,7 +613,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 'SURAH AN-NISA • 4:103',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: const Color(0xFFB7D2C7),
+                  color: theme.brightness == Brightness.dark
+                      ? const Color(0xFFB7D2C7)
+                      : theme.colorScheme.primary,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.2,
                 ),
@@ -734,9 +746,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 3,
-                      backgroundColor: Color(0xFF4ADEB0),
+                      backgroundColor: theme.brightness == Brightness.dark
+                          ? const Color(0xFF4ADEB0)
+                          : theme.colorScheme.primary,
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -846,7 +860,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -935,7 +949,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             end: Alignment.centerRight,
             colors: isDark
                 ? const [Color(0xFF43D6A4), Color(0xFF10B981)]
-                : const [Color(0xFF15966F), Color(0xFF0B6B4E)],
+                : const [Color(0xFF12805D), Color(0xFF0B6B4E)],
           ),
           borderRadius: BorderRadius.circular(30),
         ),
@@ -968,7 +982,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _setupPage(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
       children: [
         Row(
           children: [
@@ -976,7 +990,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Text(
                 'Set Your Sacred Rhythm',
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -987,7 +1001,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               textDirection: TextDirection.rtl,
               style: theme.textTheme.titleLarge?.copyWith(
                 color: theme.colorScheme.secondary,
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -1404,11 +1418,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (selected && hanafi) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.secondary.withValues(
+                                alpha: 0.14,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'REGIONAL STANDARD',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.secondary,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -1418,32 +1461,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         height: 1.35,
                       ),
                     ),
-                    if (selected && hanafi) ...[
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.secondary.withValues(
-                              alpha: 0.14,
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            'REGIONAL STANDARD',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.secondary,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -1508,24 +1525,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _premiumSetupButton(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final gold = theme.colorScheme.secondary;
-    final green = isDark ? const Color(0xFF0D261C) : theme.colorScheme.primary;
+    const gold = Color(0xFFD4AF37);
+    const foreground = Color(0xFF172018);
     return SizedBox(
       height: 56,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
+          gradient: const LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [gold, green],
+            colors: [Color(0xFFFFE58B), Color(0xFFD4AF37)],
           ),
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(32),
           boxShadow: [
             BoxShadow(
-              color: gold.withValues(alpha: 0.2),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
+              color: gold.withValues(alpha: 0.24),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
             ),
           ],
         ),
@@ -1533,16 +1549,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           color: Colors.transparent,
           child: InkWell(
             onTap: _finishSetup,
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(32),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.check_rounded, color: Colors.white),
+                const Icon(Icons.check_rounded, color: foreground),
                 const SizedBox(width: 10),
                 Text(
                   'COMPLETE SETUP & ENTER SUBHANI',
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: Colors.white,
+                    color: foreground,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.7,
                   ),
@@ -1550,7 +1566,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(width: 8),
                 const Icon(
                   Icons.arrow_forward_rounded,
-                  color: Colors.white,
+                  color: foreground,
                   size: 19,
                 ),
               ],

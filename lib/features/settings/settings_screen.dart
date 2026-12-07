@@ -158,14 +158,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => _chooseCalculationMethod(context),
                         ),
-                        SwitchListTile(
-                          title: const Text('Hanafi Asr'),
-                          subtitle: const Text(
-                            'Use the Hanafi method for Asr.',
+                        RadioGroup<bool>(
+                          groupValue: widget.settings.hanafiAsr,
+                          onChanged: (value) async {
+                            if (value == null) return;
+                            await widget.settings.setHanafiAsr(value);
+                            await _scheduleNotifications();
+                          },
+                          child: Column(
+                            children: [
+                              RadioListTile<bool>(
+                                value: true,
+                                title: const Text('Hanafi Asr'),
+                                subtitle: const Text(
+                                  'Asr begins when the shadow is twice the object height (2x).',
+                                ),
+                                secondary: const Text('2x'),
+                                selected: widget.settings.hanafiAsr,
+                              ),
+                              RadioListTile<bool>(
+                                value: false,
+                                title: const Text(
+                                  "Shafi'i, Maliki, Ja'fari & Hanbali",
+                                ),
+                                subtitle: const Text(
+                                  'Asr begins when the shadow equals the object height (1x).',
+                                ),
+                                secondary: const Text('1x'),
+                                selected: !widget.settings.hanafiAsr,
+                              ),
+                            ],
                           ),
-                          value: widget.settings.hanafiAsr,
-                          onChanged: (value) =>
-                              widget.settings.setHanafiAsr(value),
                         ),
                         SwitchListTile(
                           title: const Text('Jamaat / mosque mode'),
