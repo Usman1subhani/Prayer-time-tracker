@@ -1,4 +1,8 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/app_settings.dart';
@@ -15,8 +19,11 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pages = PageController();
+  Geocoding? _geocoding;
   int _page = 0;
   bool _locating = false;
+
+  Geocoding get _locationGeocoder => _geocoding ??= Geocoding();
 
   @override
   void dispose() {
@@ -67,12 +74,50 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           timeLimit: Duration(seconds: 20),
         ),
       );
+      var locationName = 'Current location';
+      String? geocodingMessage;
+      try {
+        final placemarks = await _locationGeocoder.placemarkFromCoordinates(
+          position.latitude,
+          position.longitude,
+        );
+        if (placemarks.isNotEmpty) {
+          final placemark = placemarks.first;
+          final nameParts =
+              [
+                    placemark.locality,
+                    placemark.subAdministrativeArea,
+                    placemark.administrativeArea,
+                    placemark.country,
+                  ]
+                  .whereType<String>()
+                  .map((part) => part.trim())
+                  .where((part) => part.isNotEmpty)
+                  .toSet()
+                  .toList();
+          if (nameParts.isNotEmpty) {
+            locationName = nameParts.take(2).join(', ');
+          } else {
+            geocodingMessage =
+                'GPS location was found, but no place name was available.';
+          }
+        } else {
+          geocodingMessage =
+              'GPS location was found, but no place name was available.';
+        }
+      } on PlatformException {
+        geocodingMessage =
+            'GPS location was found, but its place name could not be resolved.';
+      }
       await widget.settings.setLocation(
-        name: 'Current location',
+        name: locationName,
         latitude: position.latitude,
         longitude: position.longitude,
       );
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+        if (geocodingMessage != null) _showMessage(geocodingMessage);
+      }
     } catch (error) {
       _showMessage(error.toString().replaceFirst('Bad state: ', ''));
     } finally {
@@ -98,7 +143,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               TextField(
                 controller: name,
-                decoration: const InputDecoration(labelText: 'City or place'),
+                decoration: const InputDecoration(
+                  labelText: 'City or place',
+                  helperText: 'Enter a city, or add coordinates below.',
+                ),
                 textCapitalization: TextCapitalization.words,
               ),
               const SizedBox(height: 12),
@@ -133,7 +181,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               latitude.text.trim(),
               longitude.text.trim(),
             ]),
-            child: const Text('Save location'),
+            child: const Text('Search / save location'),
           ),
         ],
       ),
@@ -143,23 +191,47 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     longitude.dispose();
     if (values == null) return;
 
-    final lat = double.tryParse(values[1]);
-    final lon = double.tryParse(values[2]);
-    if (values[0].isEmpty ||
-        lat == null ||
-        lon == null ||
-        lat < -90 ||
-        lat > 90 ||
-        lon < -180 ||
-        lon > 180) {
-      _showMessage('Enter a location name and valid coordinates.');
+    if (values[0].isEmpty) {
+      _showMessage('Enter a city or place name.');
+      return;
+    }
+
+    var lat = double.tryParse(values[1]);
+    var lon = double.tryParse(values[2]);
+    if (lat == null && lon == null) {
+      try {
+        final matches = await _locationGeocoder.locationFromAddress(values[0]);
+        if (matches.isEmpty) {
+          _showMessage('No matching location was found. Try another name.');
+          return;
+        }
+        lat = matches.first.latitude;
+        lon = matches.first.longitude;
+      } on PlatformException catch (error) {
+        _showMessage(
+          error.message ?? 'The location search service is unavailable.',
+        );
+        return;
+      }
+    } else if (lat == null || lon == null) {
+      _showMessage('Enter both latitude and longitude, or search by city.');
+      return;
+    }
+
+    final double selectedLatitude = lat;
+    final double selectedLongitude = lon;
+    if (selectedLatitude < -90 ||
+        selectedLatitude > 90 ||
+        selectedLongitude < -180 ||
+        selectedLongitude > 180) {
+      _showMessage('Enter valid coordinates for the selected location.');
       return;
     }
 
     await widget.settings.setLocation(
       name: values[0],
-      latitude: lat,
-      longitude: lon,
+      latitude: selectedLatitude,
+      longitude: selectedLongitude,
     );
     if (mounted) setState(() {});
   }
@@ -182,131 +254,438 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
-              child: Row(
-                children: [
-                  if (_page > 0)
-                    IconButton(
-                      onPressed: () => _goToPage(_page - 1),
-                      icon: const Icon(Icons.arrow_back),
-                      tooltip: 'Back',
-                    )
-                  else
-                    const SizedBox(width: 48),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(
-                        3,
-                        (index) => AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          width: index == _page ? 28 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: index <= _page
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.outline.withValues(
-                                    alpha: 0.35,
-                                  ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${_page + 1}/3',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ColoredBox(color: theme.scaffoldBackgroundColor),
+          ),
+          if (_page == 0 || _page == 2)
+            Positioned.fill(
+              child: Opacity(
+                opacity: theme.brightness == Brightness.dark ? 0.24 : 0.07,
+                child: Image.asset(
+                  'lib/assets/Images/onboarding_geometric_pattern.png',
+                  fit: BoxFit.fitWidth,
+                  repeat: ImageRepeat.repeatY,
+                  alignment: Alignment.topCenter,
+                ),
               ),
             ),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+                  child: _page == 2
+                      ? _setupProgressHeader(context)
+                      : Row(
+                          children: [
+                            if (_page > 0)
+                              IconButton(
+                                onPressed: () => _goToPage(_page - 1),
+                                icon: const Icon(Icons.arrow_back),
+                                tooltip: 'Back',
+                              )
+                            else
+                              const SizedBox(width: 48),
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(
+                                  3,
+                                  (index) => AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
+                                    width: index == _page ? 28 : 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: index <= _page
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.outline
+                                                .withValues(alpha: 0.35),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${_page + 1}/3',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                Expanded(
+                  child: PageView(
+                    controller: _pages,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _welcomePage(context),
+                      _benefitsPage(context),
+                      _setupPage(context),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _setupProgressHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final gold = theme.colorScheme.secondary;
+    return Column(
+      children: [
+        Row(
+          children: [
+            Icon(Icons.auto_awesome, size: 18, color: gold),
+            const SizedBox(width: 8),
             Expanded(
-              child: PageView(
-                controller: _pages,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _welcomePage(context),
-                  _benefitsPage(context),
-                  _setupPage(context),
-                ],
+              child: Text(
+                'STEP 2 OF 2 • PERSONALIZE YOUR SCHEDULE',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: gold,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '100%',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            height: 5,
+            child: Row(
+              children: [
+                Expanded(flex: 2, child: ColoredBox(color: gold)),
+                Expanded(child: ColoredBox(color: theme.colorScheme.primary)),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _welcomePage(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).height < 740;
+    final logoSize = compact ? 92.0 : 124.0;
+    final gold = theme.colorScheme.secondary;
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 12, 28, 28),
+      padding: EdgeInsets.fromLTRB(22, 0, 22, compact ? 14 : 20),
       child: Column(
         children: [
-          const Spacer(),
+          Expanded(
+            flex: 4,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: logoSize * 1.65,
+                      height: logoSize * 1.65,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(0xFF10B981).withValues(alpha: 0.28),
+                            const Color(0xFFD4AF37).withValues(alpha: 0.2),
+                            const Color(0xFFD4AF37).withValues(alpha: 0),
+                          ],
+                          stops: const [0, 0.56, 1],
+                        ),
+                      ),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      child: Image.asset(
+                        'lib/assets/Images/subhani_logo.png',
+                        width: logoSize,
+                        height: logoSize,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: compact ? 8 : 14),
+                Text(
+                  'SUBHANI',
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: compact ? 30 : 34,
+                    letterSpacing: 8,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: _goldRule(gold)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'PRAYER & AZAN',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: gold,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                    Expanded(child: _goldRule(gold)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 4,
+            child: Center(child: _verseCard(context, gold, compact: compact)),
+          ),
+          SizedBox(height: compact ? 10 : 16),
+          SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xFFFFE58B), Color(0xFFD4AF37)],
+                ),
+                borderRadius: BorderRadius.circular(32),
+                boxShadow: [
+                  BoxShadow(
+                    color: gold.withValues(alpha: 0.24),
+                    blurRadius: 22,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _goToPage(1),
+                  borderRadius: BorderRadius.circular(32),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'BEGIN YOUR JOURNEY',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: const Color(0xFF172018),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Color(0xFF172018),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(height: compact ? 12 : 18),
           Container(
-            width: 116,
-            height: 116,
+            width: 140,
+            height: 3,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: theme.colorScheme.tertiaryContainer,
-              border: Border.all(color: theme.colorScheme.secondary, width: 2),
-            ),
-            child: Icon(
-              Icons.nightlight_round,
-              size: 58,
-              color: theme.colorScheme.secondary,
-            ),
-          ),
-          const SizedBox(height: 28),
-          Text(
-            'SUBHANI',
-            style: theme.textTheme.headlineMedium?.copyWith(
-              letterSpacing: 8,
-              fontWeight: FontWeight.w800,
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF10B981).withValues(alpha: 0),
+                  const Color(0xFF10B981),
+                  const Color(0xFF10B981).withValues(alpha: 0),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(3),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                  blurRadius: 10,
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
-            'A companion for every prayer',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: theme.colorScheme.primary,
+            'v2.4.0 • Enterprise Spiritual Suite',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: muted,
+              fontWeight: FontWeight.w600,
             ),
-          ),
-          const SizedBox(height: 32),
-          Text(
-            'إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَوْقُوتًا',
             textAlign: TextAlign.center,
-            textDirection: TextDirection.rtl,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: theme.colorScheme.secondary,
-              height: 1.8,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _verseCard(BuildContext context, Color gold, {required bool compact}) {
+    final theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 18 : 24,
+            vertical: compact ? 14 : 20,
+          ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface.withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ\nكِتَابًا مَوْقُوتًا',
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: gold,
+                  fontSize: compact ? 23 : 27,
+                  height: 1.55,
+                ),
+              ),
+              SizedBox(height: compact ? 8 : 14),
+              Row(
+                children: [
+                  Expanded(child: _goldRule(gold.withValues(alpha: 0.42))),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Icon(Icons.star, size: 12, color: gold),
+                  ),
+                  Expanded(child: _goldRule(gold.withValues(alpha: 0.42))),
+                ],
+              ),
+              SizedBox(height: compact ? 8 : 12),
+              Text(
+                '“Indeed, prayer has been decreed upon the believers a decree of specified times.”',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.82),
+                  fontStyle: FontStyle.italic,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'SURAH AN-NISA • 4:103',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: const Color(0xFFB7D2C7),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _goldRule(Color color) => Container(height: 1, color: color);
+
+  Widget _benefitsPage(BuildContext context) {
+    final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).height < 740;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(24, compact ? 8 : 12, 24, compact ? 12 : 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _mosqueBanner(context, height: compact ? 128 : 150),
+          SizedBox(height: compact ? 12 : 16),
+          _featureRow(
+            context,
+            Icons.volume_up_rounded,
+            'Intelligent Azan Automation',
+            'Adaptive volume & dignified acoustic pacing',
+          ),
+          SizedBox(height: compact ? 10 : 12),
+          _duaFeatureCard(context),
+          SizedBox(height: compact ? 14 : 18),
+          Text(
+            'Never Miss a Moment of Devotion',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              height: 1.55,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
-            'Prayer is prescribed for believers at appointed times.',
+            'Experience punctual, automated Azan recitations followed '
+            'seamlessly by the traditional Dua after Azan, tailored to your '
+            'precise geographic coordinates.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
-              fontStyle: FontStyle.italic,
+              height: 1.5,
             ),
           ),
-          const Spacer(),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => _goToPage(1),
-              icon: const Icon(Icons.arrow_forward),
-              label: const Text('Begin your journey'),
+          SizedBox(height: compact ? 14 : 20),
+          _gradientContinueButton(context),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: _restoreSetup,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.history_rounded,
+                  size: 18,
+                  color: theme.colorScheme.secondary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Already configured? ',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  'Restore settings',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.secondary,
+                    fontWeight: FontWeight.w700,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -314,71 +693,66 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _benefitsPage(BuildContext context) {
+  Widget _mosqueBanner(BuildContext context, {required double height}) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Center(
-              child: Container(
-                height: 210,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.mosque_rounded,
-                    size: 104,
-                    color: theme.colorScheme.primary,
-                  ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'lib/assets/Images/onboarding_mosque_interior.png',
+              fit: BoxFit.cover,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    theme.scaffoldBackgroundColor.withValues(alpha: 0.78),
+                  ],
+                  stops: const [0.52, 1],
                 ),
               ),
             ),
-          ),
-          _featureRow(
-            context,
-            Icons.notifications_active_outlined,
-            'Intelligent Adhan Automation',
-            'Choose how Adhan and Dua play at prayer time.',
-          ),
-          const SizedBox(height: 12),
-          _featureRow(
-            context,
-            Icons.menu_book_outlined,
-            'Automatic Dua After Adhan',
-            'Keep the post-Adhan supplication close at hand.',
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Never Miss a Moment of Devotion',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
+            Positioned(
+              left: 14,
+              bottom: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.scaffoldBackgroundColor.withValues(alpha: 0.82),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircleAvatar(
+                      radius: 3,
+                      backgroundColor: Color(0xFF4ADEB0),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'SANCTUARY SYNC • ACTIVE',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Set your location and prayer preferences to make Subhani yours.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: () => _goToPage(2),
-            icon: const Icon(Icons.arrow_forward),
-            label: const Text('Continue'),
-          ),
-          TextButton(
-            onPressed: _restoreSetup,
-            child: const Text('Already configured? Restore settings'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -390,15 +764,203 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     String body,
   ) {
     final theme = Theme.of(context);
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: theme.colorScheme.primaryContainer,
-          foregroundColor: theme.colorScheme.primary,
-          child: Icon(icon),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: theme.colorScheme.secondary.withValues(alpha: 0.2),
+            foregroundColor: theme.colorScheme.secondary,
+            child: Icon(icon, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  body,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 3,
+            height: 22,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.secondary,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _duaFeatureCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: primary.withValues(alpha: 0.2),
+                foregroundColor: primary,
+                child: const Icon(Icons.menu_book_rounded, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Automatic Dua After Azan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Seamless spiritual transition',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.verified_outlined, color: theme.colorScheme.secondary),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'DUA AL-\nWASILAH',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.secondary,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ',
+                        textAlign: TextAlign.right,
+                        textDirection: TextDirection.rtl,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: primary,
+                          fontSize: 20,
+                          height: 1.6,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '“O Allah, Lord of this perfect call and established prayer...”',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _gradientContinueButton(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final foreground = theme.colorScheme.onPrimary;
+    return SizedBox(
+      height: 54,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: isDark
+                ? const [Color(0xFF43D6A4), Color(0xFF10B981)]
+                : const [Color(0xFF15966F), Color(0xFF0B6B4E)],
+          ),
+          borderRadius: BorderRadius.circular(30),
         ),
-        title: Text(title, style: theme.textTheme.titleSmall),
-        subtitle: Text(body),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _goToPage(2),
+            borderRadius: BorderRadius.circular(30),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'CONTINUE',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Icon(Icons.arrow_forward_rounded, color: foreground),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -406,120 +968,81 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _setupPage(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
       children: [
-        Text(
-          'Set Your Sacred Rhythm',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Set Your Sacred Rhythm',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'مواقيت',
+              textDirection: TextDirection.rtl,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: theme.colorScheme.secondary,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         Text(
-          'Prayer times and Qibla depend on your location and calculation preferences.',
+          'Prayer timings and Qibla accuracy require your geographic '
+          'coordinates and preferred calculation jurisprudence.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
+            height: 1.45,
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         _locationCard(context),
         const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Calculation authority',
-                  style: theme.textTheme.titleMedium,
+        Row(
+          children: [
+            Icon(Icons.menu_book_rounded, color: theme.colorScheme.secondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Calculation Authority',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: widget.settings.calculationMethod,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Prayer calculation method',
-                  ),
-                  items: PrayerCalculator.methods.entries
-                      .map(
-                        (entry) => DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(
-                            entry.value,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) async {
-                    if (value == null) return;
-                    await widget.settings.setCalculationMethod(value);
-                    if (mounted) setState(() {});
-                  },
-                ),
-              ],
+              ),
             ),
-          ),
+            Text(
+              'STANDARD SETUP',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 10),
+        _calculationAuthorityCard(context),
         const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Asr jurisprudence', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  'Choose the shadow-length rule used for Asr.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('Hanafi')),
-                    ButtonSegment(value: false, label: Text('Standard')),
-                  ],
-                  selected: {widget.settings.hanafiAsr},
-                  onSelectionChanged: (selection) async {
-                    await widget.settings.setHanafiAsr(selection.first);
-                    if (mounted) setState(() {});
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
+        _jurisprudenceCard(context),
         const SizedBox(height: 16),
-        Card(
-          child: SwitchListTile(
-            secondary: Icon(
-              Icons.notifications_active_outlined,
-              color: theme.colorScheme.secondary,
-            ),
-            title: const Text('Automatic Adhan playback'),
-            subtitle: const Text(
-              'Play your selected Adhan at each prayer time.',
-            ),
-            value: widget.settings.adhanEnabled,
-            onChanged: (value) async {
-              await widget.settings.setAdhanEnabled(value);
-              if (mounted) setState(() {});
-            },
-          ),
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: _finishSetup,
-          icon: const Icon(Icons.check),
-          label: const Text('Complete setup & enter Subhani'),
-        ),
-        TextButton(
+        _adhanPlaybackCard(context),
+        const SizedBox(height: 20),
+        _premiumSetupButton(context),
+        const SizedBox(height: 4),
+        TextButton.icon(
           onPressed: () => _goToPage(1),
-          child: const Text('Back to introduction'),
+          icon: const Icon(Icons.arrow_back_rounded),
+          label: const Text('Back to previous step'),
+          style: TextButton.styleFrom(
+            foregroundColor: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -527,63 +1050,512 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _locationCard(BuildContext context) {
     final theme = Theme.of(context);
-    final location = widget.settings.locationName;
-    final coordinates = widget.settings.latitude == null
+    final latitude = widget.settings.latitude;
+    final longitude = widget.settings.longitude;
+    final coordinates = latitude == null || longitude == null
         ? null
-        : '${widget.settings.latitude!.toStringAsFixed(4)}, '
-              '${widget.settings.longitude!.toStringAsFixed(4)}';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.location_on_outlined,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Text('Prayer location', style: theme.textTheme.titleMedium),
-              ],
+        : '${latitude.abs().toStringAsFixed(4)}° '
+              '${latitude >= 0 ? 'N' : 'S'}, '
+              '${longitude.abs().toStringAsFixed(4)}° '
+              '${longitude >= 0 ? 'E' : 'W'}';
+    final bearing = latitude == null || longitude == null
+        ? null
+        : qiblaBearing(latitude, longitude);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface.withValues(alpha: 0.82),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: theme.colorScheme.outline.withValues(alpha: 0.22),
             ),
-            const SizedBox(height: 12),
-            Text(
-              location ?? 'Location not set',
-              style: theme.textTheme.titleSmall,
-            ),
-            if (coordinates != null)
-              Text(
-                coordinates,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  InkWell(
+                    onTap: _locating ? null : _useCurrentLocation,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.14,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_locating)
+                            SizedBox(
+                              width: 8,
+                              height: 8,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.5,
+                                color: theme.colorScheme.primary,
+                              ),
+                            )
+                          else
+                            CircleAvatar(
+                              radius: 3,
+                              backgroundColor: theme.colorScheme.primary,
+                            ),
+                          const SizedBox(width: 7),
+                          Text(
+                            _locating ? 'LOCATING...' : 'HIGH ACCURACY GPS',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (bearing != null) ...[
+                    Icon(
+                      Icons.explore_outlined,
+                      size: 15,
+                      color: theme.colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'QIBLA ${bearing.toStringAsFixed(1)}°',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: theme.colorScheme.primary.withValues(
+                      alpha: 0.16,
+                    ),
+                    foregroundColor: theme.colorScheme.primary,
+                    child: const Icon(Icons.location_on_outlined, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'CURRENT DETECTED LOCATION',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          widget.settings.locationName ?? 'Location not set',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (coordinates != null)
+                          Text(
+                            coordinates,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          )
+                        else
+                          Text(
+                            'Use GPS or search for your city.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                height: 46,
+                child: OutlinedButton.icon(
+                  onPressed: _enterLocationManually,
+                  icon: Icon(
+                    Icons.search_rounded,
+                    color: theme.colorScheme.secondary,
+                  ),
+                  label: const Text('Change City or Manual Search'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.onSurface,
+                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
                 ),
               ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _calculationAuthorityCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final authority =
+        PrayerCalculator.methods[widget.settings.calculationMethod];
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.12),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                OutlinedButton.icon(
-                  onPressed: _locating ? null : _useCurrentLocation,
-                  icon: _locating
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.my_location),
-                  label: Text(_locating ? 'Finding location' : 'Use GPS'),
+                Text(
+                  'PRESET AUTHORITY',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.secondary,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                  ),
                 ),
-                TextButton.icon(
-                  onPressed: _enterLocationManually,
-                  icon: const Icon(Icons.edit_location_alt_outlined),
-                  label: const Text('Enter manually'),
+                const SizedBox(height: 5),
+                Text(
+                  authority ?? 'Choose a calculation authority',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Fajr and Isha times follow this authority’s calculation method.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            onPressed: _selectCalculationAuthority,
+            tooltip: 'Change calculation authority',
+            icon: Icon(Icons.edit_outlined, color: theme.colorScheme.secondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _selectCalculationAuthority() async {
+    final selectedMethod = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return AlertDialog(
+          title: const Text('Calculation authority'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: MediaQuery.sizeOf(dialogContext).height * 0.55,
+            child: ListView(
+              children: PrayerCalculator.methods.entries.map((entry) {
+                final selected = entry.key == widget.settings.calculationMethod;
+                return ListTile(
+                  title: Text(entry.value),
+                  leading: Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    color: selected
+                        ? theme.colorScheme.secondary
+                        : theme.colorScheme.outline,
+                  ),
+                  onTap: () => Navigator.pop(dialogContext, entry.key),
+                );
+              }).toList(),
+            ),
+          ),
+        );
+      },
+    );
+    if (selectedMethod == null) return;
+    await widget.settings.setCalculationMethod(selectedMethod);
+    if (mounted) setState(() {});
+  }
+
+  Widget _jurisprudenceCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Jurisprudence for Asr Prayer',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              'SHADOW RATIO',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.secondary,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+              ),
+            ),
           ],
+        ),
+        const SizedBox(height: 10),
+        _asrOption(
+          context,
+          hanafi: true,
+          title: 'Hanafi',
+          description:
+              'Asr begins when shadow length is twice object height (2x).',
+        ),
+        const SizedBox(height: 8),
+        _asrOption(
+          context,
+          hanafi: false,
+          title: "Shafi'i, Maliki, Ja'fari & Hanbali",
+          description: 'Asr begins when shadow equals object height (1x).',
+        ),
+      ],
+    );
+  }
+
+  Widget _asrOption(
+    BuildContext context, {
+    required bool hanafi,
+    required String title,
+    required String description,
+  }) {
+    final theme = Theme.of(context);
+    final selected = widget.settings.hanafiAsr == hanafi;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$title. $description',
+      child: InkWell(
+        onTap: () async {
+          await widget.settings.setHanafiAsr(hanafi);
+          if (mounted) setState(() {});
+        },
+        borderRadius: BorderRadius.circular(22),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: selected
+                ? theme.colorScheme.primary.withValues(alpha: 0.13)
+                : theme.colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: selected
+                  ? theme.colorScheme.primary.withValues(alpha: 0.5)
+                  : theme.colorScheme.outline.withValues(alpha: 0.12),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: selected
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outline,
+                size: 21,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.35,
+                      ),
+                    ),
+                    if (selected && hanafi) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.secondary.withValues(
+                              alpha: 0.14,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'REGIONAL STANDARD',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.secondary,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _adhanPlaybackCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 21,
+            backgroundColor: theme.colorScheme.secondary.withValues(
+              alpha: 0.16,
+            ),
+            foregroundColor: theme.colorScheme.secondary,
+            child: const Icon(Icons.volume_up_rounded, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Uninterrupted Azan Playback',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Play your selected Azan automatically at each prayer time.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch(
+            value: widget.settings.adhanEnabled,
+            onChanged: (value) async {
+              await widget.settings.setAdhanEnabled(value);
+              if (mounted) setState(() {});
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _premiumSetupButton(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final gold = theme.colorScheme.secondary;
+    final green = isDark ? const Color(0xFF0D261C) : theme.colorScheme.primary;
+    return SizedBox(
+      height: 56,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [gold, green],
+          ),
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: gold.withValues(alpha: 0.2),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _finishSetup,
+            borderRadius: BorderRadius.circular(30),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.check_rounded, color: Colors.white),
+                const SizedBox(width: 10),
+                Text(
+                  'COMPLETE SETUP & ENTER SUBHANI',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: Colors.white,
+                  size: 19,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
