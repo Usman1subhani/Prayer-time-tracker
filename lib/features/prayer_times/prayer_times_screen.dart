@@ -134,7 +134,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.asset(
-            'lib/assets/Images/subhani_logo.png',
+            'lib/assets/Images/subhani_logo_light.png',
             width: 44,
             height: 44,
             fit: BoxFit.cover,

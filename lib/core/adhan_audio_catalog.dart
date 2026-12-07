@@ -35,9 +35,9 @@ class AdhanAudioCatalog {
       mode: 'complete',
     ),
     AdhanAudioOption(
-      assetPath: 'lib/assets/Audios/makkah-azaan2_complete.mp3',
-      resourceName: 'makkah_azaan2_complete',
-      label: 'Makkah Azaan 2',
+      assetPath: 'lib/assets/Audios/Azan Madina Complte.mp3',
+      resourceName: 'azan_madina_complete',
+      label: 'Madina Azan',
       mode: 'complete',
     ),
   ];
@@ -53,6 +53,18 @@ class AdhanAudioCatalog {
       assetPath: 'lib/assets/Audios/makkah-azaan_2 lines.mp3',
       resourceName: 'makkah_azaan_two_lines',
       label: 'Makkah Azaan',
+      mode: 'short',
+    ),
+    AdhanAudioOption(
+      assetPath: 'lib/assets/Audios/makkah-azaan2_complete.mp3',
+      resourceName: 'makkah_azaan2_complete',
+      label: 'Makkah Azaan 2',
+      mode: 'short',
+    ),
+    AdhanAudioOption(
+      assetPath: 'lib/assets/Audios/azan-madina-2 lines.mp3',
+      resourceName: 'azan_madina_two_lines',
+      label: 'Madina Azan',
       mode: 'short',
     ),
   ];

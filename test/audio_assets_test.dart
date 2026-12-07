@@ -20,7 +20,28 @@ void main() {
 
   test('Adhan audio options match their format groups', () {
     expect(AdhanAudioCatalog.complete, hasLength(4));
-    expect(AdhanAudioCatalog.twoLines, hasLength(2));
+    expect(AdhanAudioCatalog.twoLines, hasLength(4));
+    expect(
+      AdhanAudioCatalog.twoLines.map((audio) => audio.assetPath),
+      containsAll([
+        'lib/assets/Audios/al-aqsa-azan_2 lines.mp3',
+        'lib/assets/Audios/makkah-azaan2_complete.mp3',
+        'lib/assets/Audios/makkah-azaan_2 lines.mp3',
+        'lib/assets/Audios/azan-madina-2 lines.mp3',
+      ]),
+    );
+    expect(
+      AdhanAudioCatalog.findByAssetPath(
+        'lib/assets/Audios/Azan Madina Complte.mp3',
+      )?.resourceName,
+      'azan_madina_complete',
+    );
+    expect(
+      AdhanAudioCatalog.findByAssetPath(
+        'lib/assets/Audios/azan-madina-2 lines.mp3',
+      )?.resourceName,
+      'azan_madina_two_lines',
+    );
     expect(
       AdhanAudioCatalog.all.map((audio) => audio.resourceName).toSet(),
       hasLength(AdhanAudioCatalog.all.length),

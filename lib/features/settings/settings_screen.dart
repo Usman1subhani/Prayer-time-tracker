@@ -31,7 +31,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'https://play.google.com/store/apps/details?id=com.usman1subhani.subhani',
   );
   static final Uri _privacyPolicyUri = Uri.parse(
-    'https://cgpa-foriqrauni-privacy.netlify.app',
+    'https://prayertimesite.netlify.app',
   );
   late final Future<PackageInfo> _packageInfo;
 
@@ -427,9 +427,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ListTile(
                           leading: const Icon(Icons.privacy_tip_outlined),
                           title: const Text('Privacy policy'),
-                          subtitle: const Text(
-                            'Temporary link — update before publishing',
-                          ),
                           trailing: const Icon(Icons.open_in_new),
                           onTap: () => _openLink(_privacyPolicyUri),
                         ),

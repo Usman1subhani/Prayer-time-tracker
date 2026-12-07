@@ -15,15 +15,18 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import java.io.IOException
 
 class PrayerAudioService : Service() {
+    private data class AudioTrack(val assetPath: String, val isDua: Boolean = false)
+
     private val audioModeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             refreshAudioMode()
         }
     }
     private var player: MediaPlayer? = null
-    private var queue: List<Int> = emptyList()
+    private var queue: List<AudioTrack> = emptyList()
     private var queueIndex = 0
     private var adhanVolume = 1f
     private var audioSilenced = false
@@ -67,34 +70,33 @@ class PrayerAudioService : Service() {
 
         player?.release()
         player = null
-        val audio = mutableListOf<Int>()
+        val audio = mutableListOf<AudioTrack>()
         if (adhanEnabled) {
             val resourceName = preferences.getString("adhanAudio", null)
-            val resource = if (resourceName == null) {
+            val track = if (resourceName == null) {
                 if (preferences.getString("adhanMode", "complete") == "short") {
-                    R.raw.azan_madina_two_lines
+                    adhanTrack("azan_madina_two_lines")
                 } else {
-                    R.raw.azan_madina_complete
+                    adhanTrack("azan_madina_complete")
                 }
             } else {
-                when (resourceName) {
-                    "al_aqsa_azan_complete" -> R.raw.al_aqsa_azan_complete
-                    "faisal_masjid_azan_complete" -> R.raw.faisal_masjid_azan_complete
-                    "makkah_azaan_complete" -> R.raw.makkah_azaan_complete
-                    "makkah_azaan2_complete" -> R.raw.makkah_azaan2_complete
-                    "al_aqsa_azan_two_lines" -> R.raw.al_aqsa_azan_two_lines
-                    "makkah_azaan_two_lines" -> R.raw.makkah_azaan_two_lines
-                    else -> 0
-                }
+                adhanTrack(resourceName)
             }
-            if (resource != 0) {
-                audio.add(resource)
+            if (track != null) {
+                audio.add(track)
             } else {
                 Log.e("PrayerAudioService", "Unknown Adhan audio resource: $resourceName")
             }
             adhanVolume = preferences.getFloat("adhanVolume", 1f).coerceIn(0f, 1f)
         }
-        if (duaEnabled) audio.add(R.raw.dua_after_azan)
+        if (duaEnabled) {
+            audio.add(
+                AudioTrack(
+                    "flutter_assets/lib/assets/Audios/Dua%20After%20Azan.mp3",
+                    isDua = true,
+                ),
+            )
+        }
         queue = audio
         queueIndex = 0
         playNext()
@@ -107,19 +109,10 @@ class PrayerAudioService : Service() {
             return
         }
 
-        val resourceId = queue[queueIndex++]
-        updatePlaybackNotification(resourceId)
-        val nextPlayer = MediaPlayer.create(
-            this,
-            resourceId,
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build(),
-            0,
-        )
+        val track = queue[queueIndex++]
+        updatePlaybackNotification(track)
+        val nextPlayer = createPlayer(track)
         if (nextPlayer == null) {
-            Log.e("PrayerAudioService", "Could not load audio resource $resourceId")
             playNext()
             return
         }
@@ -127,7 +120,7 @@ class PrayerAudioService : Service() {
         player = nextPlayer
         val volume = when {
             audioSilenced -> 0f
-            resourceId == R.raw.dua_after_azan -> 1f
+            track.isDua -> 1f
             else -> adhanVolume
         }
         nextPlayer.setVolume(volume, volume)
@@ -146,8 +139,64 @@ class PrayerAudioService : Service() {
         nextPlayer.start()
     }
 
-    private fun updatePlaybackNotification(resourceId: Int) {
-        val name = if (resourceId == R.raw.dua_after_azan) {
+    private fun createPlayer(track: AudioTrack): MediaPlayer? {
+        val nextPlayer = MediaPlayer()
+        try {
+            assets.openFd(track.assetPath).use { descriptor ->
+                nextPlayer.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build(),
+                )
+                nextPlayer.setDataSource(
+                    descriptor.fileDescriptor,
+                    descriptor.startOffset,
+                    descriptor.length,
+                )
+                nextPlayer.prepare()
+            }
+            return nextPlayer
+        } catch (error: IOException) {
+            nextPlayer.release()
+            Log.e("PrayerAudioService", "Could not load audio asset ${track.assetPath}", error)
+            return null
+        } catch (error: IllegalArgumentException) {
+            nextPlayer.release()
+            Log.e("PrayerAudioService", "Could not load audio asset ${track.assetPath}", error)
+            return null
+        } catch (error: IllegalStateException) {
+            nextPlayer.release()
+            Log.e("PrayerAudioService", "Could not prepare audio asset ${track.assetPath}", error)
+            return null
+        }
+    }
+
+    private fun adhanTrack(resourceName: String): AudioTrack? {
+        val assetPath = when (resourceName) {
+            "al_aqsa_azan_complete" ->
+                "flutter_assets/lib/assets/Audios/al-aqsa-azan_complete.mp3"
+            "faisal_masjid_azan_complete" ->
+                "flutter_assets/lib/assets/Audios/faisal-masjid-azan_complete.mp3"
+            "makkah_azaan_complete" ->
+                "flutter_assets/lib/assets/Audios/makkah-azaan_complete.mp3"
+            "makkah_azaan2_complete" ->
+                "flutter_assets/lib/assets/Audios/makkah-azaan2_complete.mp3"
+            "azan_madina_complete" ->
+                "flutter_assets/lib/assets/Audios/Azan%20Madina%20Complte.mp3"
+            "al_aqsa_azan_two_lines" ->
+                "flutter_assets/lib/assets/Audios/al-aqsa-azan_2%20lines.mp3"
+            "makkah_azaan_two_lines" ->
+                "flutter_assets/lib/assets/Audios/makkah-azaan_2%20lines.mp3"
+            "azan_madina_two_lines" ->
+                "flutter_assets/lib/assets/Audios/azan-madina-2%20lines.mp3"
+            else -> return null
+        }
+        return AudioTrack(assetPath)
+    }
+
+    private fun updatePlaybackNotification(track: AudioTrack) {
+        val name = if (track.isDua) {
             "Dua after Adhan"
         } else {
             "Adhan"
@@ -174,14 +223,14 @@ class PrayerAudioService : Service() {
 
     private fun refreshAudioMode() {
         audioSilenced = isSilentOrDoNotDisturb()
-        val resourceId = queue.getOrNull(queueIndex - 1) ?: return
+        val track = queue.getOrNull(queueIndex - 1) ?: return
         val volume = when {
             audioSilenced -> 0f
-            resourceId == R.raw.dua_after_azan -> 1f
+            track.isDua -> 1f
             else -> adhanVolume
         }
         player?.setVolume(volume, volume)
-        updatePlaybackNotification(resourceId)
+        updatePlaybackNotification(track)
     }
 
     private fun buildNotification(title: String, text: String): Notification {
