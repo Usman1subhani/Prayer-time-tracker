@@ -43,7 +43,16 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final today = _dateOnly(widget.now);
+    final latitude = widget.settings.latitude;
+    final longitude = widget.settings.longitude;
+    final locationNow = latitude == null || longitude == null
+        ? widget.now
+        : PrayerCalculator.timeAtLocation(
+            time: widget.now,
+            latitude: latitude,
+            longitude: longitude,
+          );
+    final today = _dateOnly(locationNow);
     final schedule = _scheduleFor(today);
     if (schedule == null) return _locationPrompt(context);
 
@@ -73,7 +82,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-              _dateHeader(context),
+              _dateHeader(context, locationNow),
               const SizedBox(height: 12),
               _calculationMethodChip(context),
               const SizedBox(height: 16),
@@ -134,7 +143,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.asset(
-            'lib/assets/Images/subhani_logo_light.png',
+            'lib/assets/Images/subhani_logo.png',
             width: 44,
             height: 44,
             fit: BoxFit.cover,
@@ -166,7 +175,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     );
   }
 
-  Widget _dateHeader(BuildContext context) {
+  Widget _dateHeader(BuildContext context, DateTime locationNow) {
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,7 +190,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          _dateLabel(_dateOnly(widget.now)),
+          _dateLabel(_dateOnly(locationNow)),
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -246,8 +255,40 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     final maghrib = schedule.calculatedPrayers.firstWhere(
       (prayer) => prayer.name == 'Maghrib',
     );
+    final phase = _solarPhase(
+      widget.now,
+      schedule.prayers.first.time,
+      schedule.sunrise,
+      maghrib.time,
+    );
     final hours = daylight.inHours;
     final minutes = daylight.inMinutes.remainder(60);
+    final phaseLabel = switch (phase) {
+      _SolarPhase.night => 'Night',
+      _SolarPhase.dawn => 'Dawn',
+      _SolarPhase.day => 'Daylight',
+    };
+    final phaseIcon = switch (phase) {
+      _SolarPhase.night => Icons.nightlight_round,
+      _SolarPhase.dawn => Icons.wb_twilight,
+      _SolarPhase.day => Icons.wb_sunny_rounded,
+    };
+    final phaseColor = switch (phase) {
+      _SolarPhase.night => const Color(0xFF9DB9F2),
+      _SolarPhase.dawn => const Color(0xFFE7833A),
+      _SolarPhase.day => const Color(0xFFE7A52E),
+    };
+    final skyColors = switch (phase) {
+      _SolarPhase.night => const [Color(0xFF17233F), Color(0xFF293C60)],
+      _SolarPhase.dawn => const [Color(0xFFFFE6C7), Color(0xFFFFF3D5)],
+      _SolarPhase.day => const [Color(0xFFD8F0FF), Color(0xFFFFF1C7)],
+    };
+    final sunriseInMinutes = schedule.sunrise.difference(widget.now).inMinutes;
+    final daylightLabel = phase == _SolarPhase.dawn
+        ? sunriseInMinutes <= 0
+              ? 'Sunrise soon'
+              : 'Sunrise in ${sunriseInMinutes}m'
+        : '$hours h ${minutes}m daylight';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -255,10 +296,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.wb_sunny_outlined,
-                  color: theme.colorScheme.secondary,
-                ),
+                Icon(phaseIcon, color: phaseColor),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -268,10 +306,21 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                     ),
                   ),
                 ),
-                Text(
-                  '$hours h ${minutes}m daylight',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: phaseColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    phaseLabel,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: phaseColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -279,6 +328,14 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             const SizedBox(height: 2),
             Row(
               children: [
+                Expanded(
+                  child: Text(
+                    daylightLabel,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
                 const Spacer(),
                 Icon(
                   Icons.explore_outlined,
@@ -298,12 +355,28 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             SizedBox(
               height: 82,
               width: double.infinity,
-              child: CustomPaint(
-                painter: _SolarTrajectoryPainter(
-                  progress: progress,
-                  trackColor: theme.colorScheme.outline.withValues(alpha: 0.4),
-                  activeColor: theme.colorScheme.primary,
-                  sunColor: theme.colorScheme.secondary,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: skyColors,
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: CustomPaint(
+                  painter: _SolarTrajectoryPainter(
+                    progress: progress,
+                    phase: phase,
+                    moonAtEnd: !widget.now.isBefore(maghrib.time),
+                    trackColor: theme.colorScheme.outline.withValues(
+                      alpha: 0.4,
+                    ),
+                    activeColor: phaseColor,
+                    sunColor: phase == _SolarPhase.night
+                        ? phaseColor
+                        : const Color(0xFFFFB52E),
+                  ),
                 ),
               ),
             ),
@@ -682,6 +755,19 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     return (now.difference(sunrise).inSeconds / duration).clamp(0.0, 1.0);
   }
 
+  static _SolarPhase _solarPhase(
+    DateTime now,
+    DateTime fajr,
+    DateTime sunrise,
+    DateTime sunset,
+  ) {
+    if (now.isBefore(fajr) || !now.isBefore(sunset)) {
+      return _SolarPhase.night;
+    }
+    if (now.isBefore(sunrise)) return _SolarPhase.dawn;
+    return _SolarPhase.day;
+  }
+
   static String _dateLabel(DateTime date) {
     const weekdays = [
       'Monday',
@@ -785,15 +871,21 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   }
 }
 
+enum _SolarPhase { night, dawn, day }
+
 class _SolarTrajectoryPainter extends CustomPainter {
   const _SolarTrajectoryPainter({
     required this.progress,
+    required this.phase,
+    required this.moonAtEnd,
     required this.trackColor,
     required this.activeColor,
     required this.sunColor,
   });
 
   final double progress;
+  final _SolarPhase phase;
+  final bool moonAtEnd;
   final Color trackColor;
   final Color activeColor;
   final Color sunColor;
@@ -805,9 +897,20 @@ class _SolarTrajectoryPainter extends CustomPainter {
     final peak = Offset(size.width / 2, 8);
     final start = Offset(inset, baseline);
     final end = Offset(size.width - inset, baseline);
-    final path = Path()
-      ..moveTo(start.dx, start.dy)
-      ..quadraticBezierTo(peak.dx, peak.dy, end.dx, end.dy);
+    final path = Path()..moveTo(start.dx, start.dy);
+    Offset pointAt(double t) {
+      final inverse = 1 - t;
+      return Offset(
+        inverse * inverse * start.dx +
+            2 * inverse * t * peak.dx +
+            t * t * end.dx,
+        inverse * inverse * start.dy +
+            2 * inverse * t * peak.dy +
+            t * t * end.dy,
+      );
+    }
+
+    path.quadraticBezierTo(peak.dx, peak.dy, end.dx, end.dy);
     canvas.drawPath(
       path,
       Paint()
@@ -816,46 +919,50 @@ class _SolarTrajectoryPainter extends CustomPainter {
         ..strokeWidth = 2,
     );
 
-    final progressPath = Path()..moveTo(start.dx, start.dy);
-    final stop = progress.clamp(0.0, 1.0);
-    for (var index = 1; index <= 36; index++) {
-      final t = stop * index / 36;
-      final inverse = 1 - t;
-      final point = Offset(
-        inverse * inverse * start.dx +
-            2 * inverse * t * peak.dx +
-            t * t * end.dx,
-        inverse * inverse * start.dy +
-            2 * inverse * t * peak.dy +
-            t * t * end.dy,
+    if (phase == _SolarPhase.day) {
+      final progressPath = Path()..moveTo(start.dx, start.dy);
+      final stop = progress.clamp(0.0, 1.0);
+      for (var index = 1; index <= 36; index++) {
+        final point = pointAt(stop * index / 36);
+        progressPath.lineTo(point.dx, point.dy);
+      }
+      canvas.drawPath(
+        progressPath,
+        Paint()
+          ..color = activeColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
       );
-      progressPath.lineTo(point.dx, point.dy);
     }
-    canvas.drawPath(
-      progressPath,
-      Paint()
-        ..color = activeColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3,
-    );
 
-    final sunT = progress;
-    final inverse = 1 - sunT;
-    final sun = Offset(
-      inverse * inverse * start.dx +
-          2 * inverse * sunT * peak.dx +
-          sunT * sunT * end.dx,
-      inverse * inverse * start.dy +
-          2 * inverse * sunT * peak.dy +
-          sunT * sunT * end.dy,
-    );
-    canvas.drawCircle(sun, 7, Paint()..color = sunColor);
-    canvas.drawCircle(sun, 3, Paint()..color = trackColor);
+    if (phase == _SolarPhase.night) {
+      final moon = moonAtEnd ? end : start;
+      final moonShape = Path.combine(
+        PathOperation.difference,
+        Path()..addOval(Rect.fromCircle(center: moon, radius: 8)),
+        Path()
+          ..addOval(Rect.fromCircle(center: moon.translate(4, -3), radius: 8)),
+      );
+      canvas.drawPath(moonShape, Paint()..color = sunColor);
+    } else {
+      final sun = phase == _SolarPhase.day
+          ? pointAt(progress)
+          : start.translate(0, -8);
+      canvas.drawCircle(
+        sun,
+        phase == _SolarPhase.dawn ? 17 : 13,
+        Paint()..color = sunColor.withValues(alpha: 0.2),
+      );
+      canvas.drawCircle(sun, 7, Paint()..color = sunColor);
+      canvas.drawCircle(sun, 3, Paint()..color = Colors.white);
+    }
   }
 
   @override
   bool shouldRepaint(covariant _SolarTrajectoryPainter oldDelegate) =>
       oldDelegate.progress != progress ||
+      oldDelegate.phase != phase ||
+      oldDelegate.moonAtEnd != moonAtEnd ||
       oldDelegate.trackColor != trackColor ||
       oldDelegate.activeColor != activeColor ||
       oldDelegate.sunColor != sunColor;

@@ -41,8 +41,19 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = _scheduleFor(now);
-    final tomorrow = _scheduleFor(DateTime(now.year, now.month, now.day + 1));
+    final latitude = settings.latitude;
+    final longitude = settings.longitude;
+    final locationNow = latitude == null || longitude == null
+        ? now
+        : PrayerCalculator.timeAtLocation(
+            time: now,
+            latitude: latitude,
+            longitude: longitude,
+          );
+    final today = _scheduleFor(locationNow);
+    final tomorrow = _scheduleFor(
+      DateTime(locationNow.year, locationNow.month, locationNow.day + 1),
+    );
     final todaysNext = today?.nextPrayerAfter(now);
     final nextPrayer = todaysNext ?? tomorrow?.prayers.first;
     final nextIsTomorrow = todaysNext == null && nextPrayer != null;

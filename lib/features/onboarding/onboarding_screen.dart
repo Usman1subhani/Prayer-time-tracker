@@ -18,6 +18,9 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
+  static const _actionGradient = [Color(0xFFFFE58B), Color(0xFFD4AF37)];
+  static const _actionForeground = Color(0xFF172018);
+
   final PageController _pages = PageController();
   Geocoding? _geocoding;
   int _page = 0;
@@ -394,160 +397,167 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final gold = theme.colorScheme.secondary;
     final muted = theme.colorScheme.onSurfaceVariant;
     final isDark = theme.brightness == Brightness.dark;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(22, 0, 22, compact ? 14 : 20),
-      child: Column(
-        children: [
-          Expanded(
-            flex: 4,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: logoSize * 1.65,
-                      height: logoSize * 1.65,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            theme.colorScheme.primary.withValues(
-                              alpha: isDark ? 0.28 : 0.12,
-                            ),
-                            gold.withValues(alpha: isDark ? 0.2 : 0.1),
-                            gold.withValues(alpha: 0),
-                          ],
-                          stops: const [0, 0.56, 1],
-                        ),
-                      ),
-                    ),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(26),
-                      child: Image.asset(
-                        isDark
-                            ? 'lib/assets/Images/subhani_logo.png'
-                            : 'lib/assets/Images/subhani_logo_light.png',
-                        width: logoSize,
-                        height: logoSize,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: compact ? 8 : 14),
-                Text(
-                  'SUBHANI',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontSize: compact ? 30 : 34,
-                    letterSpacing: 8,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: _goldRule(gold)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'PRAYER & AZAN',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: gold,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                    ),
-                    Expanded(child: _goldRule(gold)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            flex: 4,
-            child: Center(child: _verseCard(context, gold, compact: compact)),
-          ),
-          SizedBox(height: compact ? 10 : 16),
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [Color(0xFFFFE58B), Color(0xFFD4AF37)],
-                ),
-                borderRadius: BorderRadius.circular(32),
-                boxShadow: [
-                  BoxShadow(
-                    color: gold.withValues(alpha: 0.24),
-                    blurRadius: 22,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => _goToPage(1),
-                  borderRadius: BorderRadius.circular(32),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(22, 0, 22, compact ? 14 : 20),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    alignment: Alignment.center,
                     children: [
-                      Text(
-                        'BEGIN YOUR JOURNEY',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: const Color(0xFF172018),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2,
+                      Container(
+                        width: logoSize * 1.65,
+                        height: logoSize * 1.65,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              theme.colorScheme.primary.withValues(
+                                alpha: isDark ? 0.28 : 0.12,
+                              ),
+                              gold.withValues(alpha: isDark ? 0.2 : 0.1),
+                              gold.withValues(alpha: 0),
+                            ],
+                            stops: const [0, 0.56, 1],
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        color: Color(0xFF172018),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(26),
+                        child: Image.asset(
+                          isDark
+                              ? 'lib/assets/Images/subhani_logo.png'
+                              : 'lib/assets/Images/subhani_logo_light.png',
+                          width: logoSize,
+                          height: logoSize,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: compact ? 12 : 18),
-          Container(
-            width: 140,
-            height: 3,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  theme.colorScheme.primary.withValues(alpha: 0),
-                  theme.colorScheme.primary,
-                  theme.colorScheme.primary.withValues(alpha: 0),
+                  SizedBox(height: compact ? 8 : 14),
+                  Text(
+                    'SUBHANI',
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontSize: compact ? 30 : 34,
+                      letterSpacing: 8,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: _goldRule(gold)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'PRAYER & AZAN',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: gold,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: _goldRule(gold)),
+                    ],
+                  ),
                 ],
               ),
-              borderRadius: BorderRadius.circular(3),
-              boxShadow: [
-                BoxShadow(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.35),
-                  blurRadius: 10,
+              _verseCard(context, gold, compact: compact),
+              SizedBox(height: compact ? 10 : 16),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: _actionGradient,
+                    ),
+                    borderRadius: BorderRadius.circular(32),
+                    boxShadow: [
+                      BoxShadow(
+                        color: gold.withValues(alpha: 0.24),
+                        blurRadius: 22,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _goToPage(1),
+                      borderRadius: BorderRadius.circular(32),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'BEGIN YOUR JOURNEY',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: _actionForeground,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 2,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: _actionForeground,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ],
-            ),
+              ),
+              SizedBox(height: compact ? 12 : 18),
+              Container(
+                width: 140,
+                height: 3,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      theme.colorScheme.primary.withValues(alpha: 0),
+                      theme.colorScheme.primary,
+                      theme.colorScheme.primary.withValues(alpha: 0),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'v2.4.0 • Enterprise Spiritual Suite',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: muted,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            'v2.4.0 • Enterprise Spiritual Suite',
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: muted,
-              fontWeight: FontWeight.w600,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -715,7 +725,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           fit: StackFit.expand,
           children: [
             Image.asset(
-              'lib/assets/Images/onboarding_mosque_interior.png',
+              'lib/assets/Images/onboarding_mosque_interior.jpg',
               fit: BoxFit.cover,
             ),
             DecoratedBox(
@@ -938,18 +948,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _gradientContinueButton(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final foreground = theme.colorScheme.onPrimary;
-    return SizedBox(
-      height: 54,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 54),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
+          gradient: const LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: isDark
-                ? const [Color(0xFF43D6A4), Color(0xFF10B981)]
-                : const [Color(0xFF12805D), Color(0xFF0B6B4E)],
+            colors: _actionGradient,
           ),
           borderRadius: BorderRadius.circular(30),
         ),
@@ -958,20 +964,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: InkWell(
             onTap: () => _goToPage(2),
             borderRadius: BorderRadius.circular(30),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'CONTINUE',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: foreground,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'CONTINUE',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: _actionForeground,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Icon(Icons.arrow_forward_rounded, color: foreground),
-              ],
+                  const SizedBox(width: 12),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: _actionForeground,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1525,21 +1539,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _premiumSetupButton(BuildContext context) {
     final theme = Theme.of(context);
-    const gold = Color(0xFFD4AF37);
-    const foreground = Color(0xFF172018);
-    return SizedBox(
-      height: 56,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [Color(0xFFFFE58B), Color(0xFFD4AF37)],
+            colors: _actionGradient,
           ),
           borderRadius: BorderRadius.circular(32),
           boxShadow: [
             BoxShadow(
-              color: gold.withValues(alpha: 0.24),
+              color: _actionGradient.last.withValues(alpha: 0.24),
               blurRadius: 22,
               offset: const Offset(0, 8),
             ),
@@ -1550,26 +1562,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: InkWell(
             onTap: _finishSetup,
             borderRadius: BorderRadius.circular(32),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.check_rounded, color: foreground),
-                const SizedBox(width: 10),
-                Text(
-                  'COMPLETE SETUP & ENTER SUBHANI',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: foreground,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.7,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_rounded, color: _actionForeground),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'COMPLETE SETUP & ENTER SUBHANI',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: _actionForeground,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  color: foreground,
-                  size: 19,
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: _actionForeground,
+                    size: 19,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

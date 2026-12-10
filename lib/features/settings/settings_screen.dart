@@ -85,10 +85,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await NotificationService.cancelAll();
       return;
     }
+    final latitude = widget.settings.latitude!;
+    final longitude = widget.settings.longitude!;
+    final locationNow = PrayerCalculator.timeAtLocation(
+      time: DateTime.now(),
+      latitude: latitude,
+      longitude: longitude,
+    );
     final schedules = PrayerCalculator.calculateRange(
-      latitude: widget.settings.latitude!,
-      longitude: widget.settings.longitude!,
-      startDate: DateTime.now(),
+      latitude: latitude,
+      longitude: longitude,
+      startDate: locationNow,
       days: 30,
       method: widget.settings.calculationMethod,
       hanafiAsr: widget.settings.hanafiAsr,

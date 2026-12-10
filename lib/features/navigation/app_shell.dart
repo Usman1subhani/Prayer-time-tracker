@@ -49,10 +49,17 @@ class _AppShellState extends State<AppShell> {
       await NotificationService.cancelAll();
       return;
     }
+    final latitude = widget.settings.latitude!;
+    final longitude = widget.settings.longitude!;
+    final locationNow = PrayerCalculator.timeAtLocation(
+      time: DateTime.now(),
+      latitude: latitude,
+      longitude: longitude,
+    );
     final schedules = PrayerCalculator.calculateRange(
-      latitude: widget.settings.latitude!,
-      longitude: widget.settings.longitude!,
-      startDate: DateTime.now(),
+      latitude: latitude,
+      longitude: longitude,
+      startDate: locationNow,
       days: 30,
       method: widget.settings.calculationMethod,
       hanafiAsr: widget.settings.hanafiAsr,
@@ -224,6 +231,9 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _setManualLocation() async {
+    final savedLocationName = widget.settings.locationName;
+    final savedLatitude = widget.settings.latitude;
+    final savedLongitude = widget.settings.longitude;
     final name = TextEditingController(text: widget.settings.locationName);
     final latitude = TextEditingController(
       text: widget.settings.latitude?.toString() ?? '',
@@ -280,15 +290,72 @@ class _AppShellState extends State<AppShell> {
     );
 
     if (values == null) return;
-    final lat = double.tryParse(values[1]);
-    final lon = double.tryParse(values[2]);
-    if (values[0].isEmpty ||
-        lat == null ||
-        lon == null ||
-        lat < -90 ||
-        lat > 90 ||
-        lon < -180 ||
-        lon > 180) {
+    if (values[0].isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter a city or location name.')),
+        );
+      }
+      return;
+    }
+
+    var lat = double.tryParse(values[1]);
+    var lon = double.tryParse(values[2]);
+    final cityChanged = values[0] != savedLocationName;
+    final coordinatesUnchanged = lat == savedLatitude && lon == savedLongitude;
+
+    if ((lat == null && lon == null) || (cityChanged && coordinatesUnchanged)) {
+      try {
+        final matches = await _geocoding
+            .locationFromAddress(values[0])
+            .timeout(const Duration(seconds: 8));
+        if (matches.isEmpty) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'No matching location was found. Try another name.',
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        lat = matches.first.latitude;
+        lon = matches.first.longitude;
+      } on PlatformException catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.message ?? 'The location search service is unavailable.',
+            ),
+          ),
+        );
+        return;
+      } on TimeoutException {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Location search timed out. Try again.'),
+          ),
+        );
+        return;
+      }
+    } else if (lat == null || lon == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Enter both latitude and longitude, or search by city.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -373,30 +440,33 @@ class _AppShellState extends State<AppShell> {
           child: IndexedStack(index: _selectedIndex, children: screens),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.access_time),
-            label: 'Prayer times',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
-            label: 'Qibla',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline),
-            label: 'Assistant',
-          ),
-          NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
-        ],
+      bottomNavigationBar: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1,
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: _selectTab,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.access_time),
+              label: 'Prayer times',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore),
+              label: 'Qibla',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.chat_bubble_outline),
+              label: 'Assistant',
+            ),
+            NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
+          ],
+        ),
       ),
     );
   }

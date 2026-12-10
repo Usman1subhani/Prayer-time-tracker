@@ -821,6 +821,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.11.2"
+  timezone_finder:
+    dependency: "direct main"
+    description:
+      name: timezone_finder
+      sha256: "76fa39187f5c45a3fcc78f4ac31640b21a72ac9868deda05e9c80d4afd7e4198"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.2"
   typed_data:
     dependency: transitive
     description:

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -25,6 +27,7 @@ class _AzanAudioScreenState extends State<AzanAudioScreen> {
   final AudioPlayer _player = AudioPlayer();
   String? _previewAsset;
   String? _pendingMode;
+  double? _volumeDraft;
 
   @override
   void dispose() {
@@ -54,7 +57,9 @@ class _AzanAudioScreenState extends State<AzanAudioScreen> {
       } else if (_player.processingState == ProcessingState.completed) {
         await _player.seek(Duration.zero);
       }
-      await _player.setVolume(useAdhanVolume ? widget.settings.adhanVolume : 1);
+      await _player.setVolume(
+        useAdhanVolume ? _volumeDraft ?? widget.settings.adhanVolume : 1,
+      );
       await _player.play();
     } catch (error) {
       if (!mounted) return;
@@ -78,6 +83,32 @@ class _AzanAudioScreenState extends State<AzanAudioScreen> {
 
   Future<void> _setSelectedAudio(String assetPath) async {
     await _updateSettings(() => widget.settings.setAdhanAudio(assetPath));
+  }
+
+  Future<void> _updatePreviewVolume(double value) async {
+    try {
+      await _player.setVolume(value);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update preview volume: $error')),
+      );
+    }
+  }
+
+  Future<void> _saveVolume(double value) async {
+    try {
+      await widget.settings.setAdhanVolume(value);
+      await widget.onSettingsChanged();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save Adhan volume: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _volumeDraft = null);
+    }
   }
 
   @override
@@ -190,6 +221,7 @@ class _AzanAudioScreenState extends State<AzanAudioScreen> {
 
   Widget _volumeCard(BuildContext context) {
     final theme = Theme.of(context);
+    final volume = _volumeDraft ?? widget.settings.adhanVolume;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -206,7 +238,7 @@ class _AzanAudioScreenState extends State<AzanAudioScreen> {
                   ),
                 ),
                 Text(
-                  '${(widget.settings.adhanVolume * 100).round()}%',
+                  '${(volume * 100).round()}%',
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.bold,
@@ -219,12 +251,14 @@ class _AzanAudioScreenState extends State<AzanAudioScreen> {
                 const Icon(Icons.volume_down_rounded, size: 19),
                 Expanded(
                   child: Slider(
-                    value: widget.settings.adhanVolume,
-                    onChanged: (value) async {
-                      await widget.settings.setAdhanVolume(value);
-                      await _player.setVolume(value);
-                      await widget.onSettingsChanged();
+                    value: volume,
+                    onChanged: (value) {
+                      setState(() => _volumeDraft = value);
+                      if (_previewAsset != null) {
+                        unawaited(_updatePreviewVolume(value));
+                      }
                     },
+                    onChangeEnd: _saveVolume,
                   ),
                 ),
                 const Icon(Icons.volume_up_rounded, size: 19),

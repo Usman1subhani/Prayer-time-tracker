@@ -20,8 +20,25 @@ void main() {
       'Maghrib',
       'Isha',
     ]);
+    expect(schedule.location.name, 'Asia/Karachi');
     expect(schedule.sunrise.isAfter(schedule.prayers.first.time), isTrue);
     expect(schedule.sunrise.isBefore(schedule.prayers[1].time), isTrue);
+  });
+
+  test('applies daylight-saving rules for the selected location', () {
+    final summer = PrayerCalculator.timeAtLocation(
+      time: DateTime.utc(2026, 7, 1, 12),
+      latitude: 40.7128,
+      longitude: -74.0060,
+    );
+    final winter = PrayerCalculator.timeAtLocation(
+      time: DateTime.utc(2026, 1, 1, 12),
+      latitude: 40.7128,
+      longitude: -74.0060,
+    );
+
+    expect(summer.timeZoneOffset, const Duration(hours: -4));
+    expect(winter.timeZoneOffset, const Duration(hours: -5));
   });
 
   test('calculates prayer schedules across the requested date range', () {
@@ -38,12 +55,47 @@ void main() {
     );
 
     expect(schedules, hasLength(3));
-    expect(schedules.map((schedule) => schedule.date), [
-      DateTime(2026, 1, 15),
-      DateTime(2026, 1, 16),
-      DateTime(2026, 1, 17),
-    ]);
+    expect(
+      schedules.map(
+        (schedule) => DateTime.utc(
+          schedule.date.year,
+          schedule.date.month,
+          schedule.date.day,
+        ),
+      ),
+      [
+        DateTime.utc(2026, 1, 15),
+        DateTime.utc(2026, 1, 16),
+        DateTime.utc(2026, 1, 17),
+      ],
+    );
     expect(schedules.every((schedule) => schedule.prayers.length == 5), isTrue);
+  });
+
+  test('uses the timezone at the prayer location in Indonesia', () {
+    final jakartaTime = PrayerCalculator.timeAtLocation(
+      time: DateTime.utc(2026, 1, 15),
+      latitude: -6.2088,
+      longitude: 106.8456,
+    );
+    final bali = PrayerCalculator.calculate(
+      latitude: -8.65,
+      longitude: 115.2167,
+      date: DateTime.utc(2026, 1, 15),
+      method: 'singapore',
+      hanafiAsr: false,
+      adjustments: const {},
+    );
+
+    expect(jakartaTime.hour, 7);
+    expect(jakartaTime.timeZoneOffset, const Duration(hours: 7));
+    expect(bali.location.name, 'Asia/Makassar');
+    expect(
+      bali.prayers.every(
+        (prayer) => prayer.time.timeZoneOffset == const Duration(hours: 8),
+      ),
+      isTrue,
+    );
   });
 
   test('qibla bearing is within compass range', () {

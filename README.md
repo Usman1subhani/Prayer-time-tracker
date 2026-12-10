@@ -5,6 +5,7 @@ An offline-first Islamic prayer application for Android.
 ## Features
 
 - Local prayer-time calculation with the `adhan` package
+- Prayer times use the timezone and daylight-saving rules at the selected coordinates
 - GPS with a short city label or manual coordinates
 - GPS coordinates may be resolved to a city through the platform geocoder;
   disclose this in the privacy policy.
@@ -17,6 +18,10 @@ An offline-first Islamic prayer application for Android.
 - Adhan and Dua settings
 - First-run setup for location, calculation method, Asr preference, and Adhan playback
 - Light, dark, and system themes
+
+Time zone boundary data © OpenStreetMap contributors, available under the Open
+Database License (ODbL). Boundaries built by
+[Timezone Boundary Builder](https://github.com/evansiroky/timezone-boundary-builder).
 
 ## Color palette
 
@@ -60,9 +65,17 @@ For signing files stored outside the checkout, set
 `$env:SUBHANI_KEY_PROPERTIES` to the properties file path and use an absolute
 `storeFile` path inside it.
 
-Build the Play Store bundle with `flutter build appbundle --release`. Keep the
-keystore and both passwords backed up securely; Play App Signing does not
-replace the need to protect your upload key.
+Build the Play Store bundle with:
+
+```powershell
+flutter build appbundle --release --split-debug-info=build\release-symbols
+```
+
+This keeps Dart symbol maps out of the bundle. Archive `build\release-symbols`
+for each release so Dart crash stack traces can be symbolized later. This
+reduces the upload bundle; Google Play still creates device-specific downloads
+that omit the symbol maps. Keep the keystore and both passwords backed up
+securely; Play App Signing does not replace the need to protect your upload key.
 
 Before submitting, prepare the Play listing, screenshots, and a 512x512 store
 icon; provide a public privacy policy and complete the Data safety and

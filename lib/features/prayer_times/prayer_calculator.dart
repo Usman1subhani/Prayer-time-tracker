@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:adhan/adhan.dart';
+import 'package:timezone/data/latest_all.dart' as timezone_data;
+import 'package:timezone/timezone.dart' as tz;
+import 'package:timezone_finder/timezone_finder.dart' as timezone_finder;
 
 class PrayerTimeEntry {
   const PrayerTimeEntry(this.name, this.time);
@@ -12,12 +15,14 @@ class PrayerTimeEntry {
 class PrayerSchedule {
   const PrayerSchedule({
     required this.date,
+    required this.location,
     required this.sunrise,
     required this.prayers,
     required this.calculatedPrayers,
   });
 
   final DateTime date;
+  final tz.Location location;
   final DateTime sunrise;
   final List<PrayerTimeEntry> prayers;
   final List<PrayerTimeEntry> calculatedPrayers;
@@ -38,6 +43,9 @@ class PrayerSchedule {
 }
 
 class PrayerCalculator {
+  static bool _timeZonesInitialized = false;
+  static final _locations = <(double, double), tz.Location>{};
+
   static const methods = <String, String>{
     'muslim_world_league': 'Muslim World League',
     'egyptian': 'Egyptian General Authority',
@@ -60,6 +68,7 @@ class PrayerCalculator {
     required bool hanafiAsr,
     required Map<String, int> adjustments,
   }) {
+    final location = _locationFor(latitude, longitude);
     final coordinates = Coordinates(latitude, longitude, validate: true);
     final parameters = _calculationMethod(method).getParameters()
       ..madhab = hanafiAsr ? Madhab.hanafi : Madhab.shafi
@@ -69,26 +78,35 @@ class PrayerCalculator {
       ..adjustments.maghrib = adjustments['Maghrib'] ?? 0
       ..adjustments.isha = adjustments['Isha'] ?? 0;
 
-    final times = PrayerTimes(
+    final times = PrayerTimes.utc(
       coordinates,
       DateComponents.from(date),
       parameters,
     );
 
     final prayers = [
-      PrayerTimeEntry('Fajr', times.fajr),
-      PrayerTimeEntry('Dhuhr', times.dhuhr),
-      PrayerTimeEntry('Asr', times.asr),
-      PrayerTimeEntry('Maghrib', times.maghrib),
-      PrayerTimeEntry('Isha', times.isha),
+      PrayerTimeEntry('Fajr', tz.TZDateTime.from(times.fajr, location)),
+      PrayerTimeEntry('Dhuhr', tz.TZDateTime.from(times.dhuhr, location)),
+      PrayerTimeEntry('Asr', tz.TZDateTime.from(times.asr, location)),
+      PrayerTimeEntry('Maghrib', tz.TZDateTime.from(times.maghrib, location)),
+      PrayerTimeEntry('Isha', tz.TZDateTime.from(times.isha, location)),
     ];
 
     return PrayerSchedule(
-      date: DateTime(date.year, date.month, date.day),
-      sunrise: times.sunrise,
+      date: tz.TZDateTime(location, date.year, date.month, date.day),
+      location: location,
+      sunrise: tz.TZDateTime.from(times.sunrise, location),
       prayers: prayers,
       calculatedPrayers: prayers,
     );
+  }
+
+  static DateTime timeAtLocation({
+    required DateTime time,
+    required double latitude,
+    required double longitude,
+  }) {
+    return tz.TZDateTime.from(time, _locationFor(latitude, longitude));
   }
 
   static List<PrayerSchedule> calculateRange({
@@ -106,7 +124,7 @@ class PrayerCalculator {
       var schedule = calculate(
         latitude: latitude,
         longitude: longitude,
-        date: startDate.add(Duration(days: index)),
+        date: DateTime.utc(startDate.year, startDate.month, startDate.day + index),
         method: method,
         hanafiAsr: hanafiAsr,
         adjustments: adjustments,
@@ -143,16 +161,42 @@ class PrayerCalculator {
       final date = schedule.date;
       return PrayerTimeEntry(
         prayer.name,
-        DateTime(date.year, date.month, date.day, hour, minute),
+        tz.TZDateTime(
+          schedule.location,
+          date.year,
+          date.month,
+          date.day,
+          hour,
+          minute,
+        ),
       );
     }).toList();
 
     return PrayerSchedule(
       date: schedule.date,
+      location: schedule.location,
       sunrise: schedule.sunrise,
       prayers: prayers,
       calculatedPrayers: schedule.calculatedPrayers,
     );
+  }
+
+  static tz.Location _locationFor(double latitude, double longitude) {
+    if (!_timeZonesInitialized) {
+      timezone_data.initializeTimeZones();
+      _timeZonesInitialized = true;
+    }
+
+    return _locations.putIfAbsent((latitude, longitude), () {
+      final location = timezone_finder.findLocation(longitude, latitude);
+      if (location == null) {
+        throw StateError(
+          'Could not determine the time zone for coordinates '
+          '($latitude, $longitude).',
+        );
+      }
+      return location;
+    });
   }
 
   static CalculationMethod _calculationMethod(String method) {
