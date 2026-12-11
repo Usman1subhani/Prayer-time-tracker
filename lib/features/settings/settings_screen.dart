@@ -60,7 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _shareApp() async {
     try {
       final result = await SharePlus.instance.share(
-        ShareParams(text: 'Try Subhani for prayer times: $_playStoreUri'),
+        ShareParams(text: 'Try Azan Plus Dua for prayer times: $_playStoreUri'),
       );
       if (result.status == ShareResultStatus.unavailable) {
         _showMessage('Sharing is unavailable on this device.');
@@ -389,6 +389,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
+                  _sectionTitle(context, 'Hijri calendar'),
+                  Card(
+                    child: const ListTile(
+                      leading: Icon(Icons.calendar_month_outlined),
+                      title: Text('Umm al-Qura calendar'),
+                      subtitle: Text(
+                        'The Hijri date advances at Maghrib for your saved location.',
+                      ),
+                    ),
+                  ),
                   _sectionTitle(context, 'Appearance'),
                   Card(
                     child: SegmentedButton<ThemeMode>(
@@ -411,7 +421,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           widget.settings.setThemeMode(value.first),
                     ),
                   ),
-                  _sectionTitle(context, 'About Subhani'),
+                  _sectionTitle(context, 'About Azan Plus Dua'),
                   Card(
                     child: Column(
                       children: [
@@ -444,7 +454,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ListTile(
                           leading: const Icon(Icons.star_outline),
                           title: const Text('Rate the app'),
-                          subtitle: const Text('Open Subhani on Google Play'),
+                          subtitle: const Text(
+                            'Open Azan Plus Dua on Google Play',
+                          ),
                           trailing: const Icon(Icons.open_in_new),
                           onTap: () => _openLink(_playStoreUri),
                         ),
@@ -491,7 +503,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'Adhan & Dua' => Icons.graphic_eq_rounded,
       'Notifications' => Icons.notifications_none_rounded,
       'Appearance' => Icons.palette_outlined,
-      'About Subhani' => Icons.info_outline,
+      'About Azan Plus Dua' => Icons.info_outline,
       'Battery settings' => Icons.battery_saver_outlined,
       _ => Icons.shield_outlined,
     };

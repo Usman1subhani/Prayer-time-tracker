@@ -101,7 +101,7 @@ class _AppShellState extends State<AppShell> {
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Exit Subhani?'),
+        title: const Text('Exit Azan Plus Dua?'),
         content: const Text('Are you sure you want to exit the app?'),
         actions: [
           TextButton(

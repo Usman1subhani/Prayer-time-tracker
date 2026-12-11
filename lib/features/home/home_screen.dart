@@ -62,7 +62,9 @@ class HomeScreen extends StatelessWidget {
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-          sliver: SliverToBoxAdapter(child: _header(context)),
+          sliver: SliverToBoxAdapter(
+            child: _header(context, locationNow: locationNow, today: today),
+          ),
         ),
         if (today == null)
           SliverFillRemaining(
@@ -90,9 +92,27 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(
+    BuildContext context, {
+    required DateTime locationNow,
+    required PrayerSchedule? today,
+  }) {
     final theme = Theme.of(context);
     final isFriday = now.weekday == DateTime.friday;
+    final maghribTime = today == null
+        ? null
+        : today.calculatedPrayers
+              .firstWhere((prayer) => prayer.name == 'Maghrib')
+              .time;
+    final hijriDate = DateTime(
+      locationNow.year,
+      locationNow.month,
+      locationNow.day +
+          (maghribTime != null && !locationNow.isBefore(maghribTime) ? 1 : 0),
+    );
+    final hijriCalendarLabel = today == null
+        ? 'Set location for Maghrib'
+        : 'Begins at local Maghrib';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -105,7 +125,7 @@ class HomeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'SUBHANI SANCTUARY',
+                    'AZAN PLUS DUA',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.secondary,
                       fontWeight: FontWeight.w800,
@@ -209,7 +229,8 @@ class HomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        HijriCalendar.fromDate(now).toFormat('dd MMMM yyyy'),
+                        HijriCalendar.fromDate(hijriDate)
+                            .toFormat('dd MMMM yyyy'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.end,
@@ -218,7 +239,7 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Umm al-Qura',
+                        hijriCalendarLabel,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

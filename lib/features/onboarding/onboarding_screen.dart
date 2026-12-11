@@ -17,20 +17,41 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
   static const _actionGradient = [Color(0xFFFFE58B), Color(0xFFD4AF37)];
   static const _actionForeground = Color(0xFF172018);
 
   final PageController _pages = PageController();
   Geocoding? _geocoding;
+  late final AnimationController _locationAttentionController;
+  late final Animation<double> _locationAttention;
   int _page = 0;
   bool _locating = false;
 
   Geocoding get _locationGeocoder => _geocoding ??= Geocoding();
 
   @override
+  void initState() {
+    super.initState();
+    _locationAttentionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+    _locationAttention = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 1),
+    ]).animate(_locationAttentionController);
+  }
+
+  @override
   void dispose() {
     _pages.dispose();
+    _locationAttentionController.dispose();
     super.dispose();
   }
 
@@ -241,6 +262,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finishSetup() async {
     if (!widget.settings.hasLocation) {
+      _locationAttentionController.forward(from: 0);
       _showMessage('Choose your location to calculate prayer times.');
       return;
     }
@@ -432,8 +454,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         borderRadius: BorderRadius.circular(26),
                         child: Image.asset(
                           isDark
-                              ? 'lib/assets/Images/subhani_logo.png'
-                              : 'lib/assets/Images/subhani_logo_light.png',
+                              ? 'lib/assets/Images/Azan&Dua_logo_dark.png'
+                              : 'lib/assets/Images/Azan&Dua_logo_light.png',
                           width: logoSize,
                           height: logoSize,
                           fit: BoxFit.cover,
@@ -443,10 +465,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   SizedBox(height: compact ? 8 : 14),
                   Text(
-                    'SUBHANI',
+                    'AZAN PLUS DUA',
                     style: theme.textTheme.headlineMedium?.copyWith(
-                      fontSize: compact ? 30 : 34,
-                      letterSpacing: 8,
+                      fontSize: compact ? 26 : 30,
+                      letterSpacing: 2,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -457,7 +479,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          'PRAYER & AZAN',
+                          'Azan + Dua',
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: gold,
                             fontWeight: FontWeight.w700,
@@ -643,68 +665,79 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).height < 740;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(24, compact ? 8 : 12, 24, compact ? 12 : 18),
+      padding: EdgeInsets.only(
+        top: compact ? 8 : 12,
+        bottom: compact ? 12 : 18,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _mosqueBanner(context, height: compact ? 128 : 150),
-          SizedBox(height: compact ? 12 : 16),
-          _featureRow(
-            context,
-            Icons.volume_up_rounded,
-            'Intelligent Azan Automation',
-            'Adaptive volume & dignified acoustic pacing',
-          ),
-          SizedBox(height: compact ? 10 : 12),
-          _duaFeatureCard(context),
-          SizedBox(height: compact ? 14 : 18),
-          Text(
-            'Never Miss a Moment of Devotion',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              height: 1.55,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Experience punctual, automated Azan recitations followed '
-            'seamlessly by the traditional Dua after Azan, tailored to your '
-            'precise geographic coordinates.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              height: 1.5,
-            ),
-          ),
-          SizedBox(height: compact ? 14 : 20),
-          _gradientContinueButton(context),
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: _restoreSetup,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.history_rounded,
-                  size: 18,
-                  color: theme.colorScheme.secondary,
+                SizedBox(height: compact ? 12 : 16),
+                _featureRow(
+                  context,
+                  Icons.volume_up_rounded,
+                  'Intelligent Azan Automation',
+                  'Adaptive volume & dignified acoustic pacing',
                 ),
-                const SizedBox(width: 8),
+                SizedBox(height: compact ? 10 : 12),
+                _duaFeatureCard(context),
+                SizedBox(height: compact ? 14 : 18),
                 Text(
-                  'Already configured? ',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                  'Never Miss a Moment of Devotion',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    height: 1.55,
                   ),
                 ),
+                const SizedBox(height: 10),
                 Text(
-                  'Restore settings',
+                  'Experience punctual, automated Azan recitations followed '
+                  'seamlessly by the traditional Dua after Azan, tailored to your '
+                  'precise geographic coordinates.',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.secondary,
-                    fontWeight: FontWeight.w700,
-                    decoration: TextDecoration.underline,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
+                SizedBox(height: compact ? 14 : 20),
+                _gradientContinueButton(context),
+                const SizedBox(height: 4),
+                TextButton(
+                  onPressed: _restoreSetup,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.history_rounded,
+                        size: 18,
+                        color: theme.colorScheme.secondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Already configured? ',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        'Restore settings',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.secondary,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -717,66 +750,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _mosqueBanner(BuildContext context, {required double height}) {
     final theme = Theme.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: SizedBox(
-        height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              'lib/assets/Images/onboarding_mosque_interior.jpg',
-              fit: BoxFit.cover,
+    return SizedBox(
+      key: const ValueKey('onboarding-mosque-banner'),
+      height: height,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'lib/assets/Images/onboarding_mosque_interior.jpg',
+            fit: BoxFit.cover,
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.transparent,
+                  theme.scaffoldBackgroundColor.withValues(alpha: 0.78),
+                ],
+                stops: const [0.52, 1],
+              ),
             ),
-            DecoratedBox(
+          ),
+          Positioned(
+            left: 14,
+            bottom: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    theme.scaffoldBackgroundColor.withValues(alpha: 0.78),
-                  ],
-                  stops: const [0.52, 1],
-                ),
+                color: theme.scaffoldBackgroundColor.withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAvatar(
+                    radius: 3,
+                    backgroundColor: theme.brightness == Brightness.dark
+                        ? const Color(0xFF4ADEB0)
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'SANCTUARY SYNC • ACTIVE',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Positioned(
-              left: 14,
-              bottom: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.scaffoldBackgroundColor.withValues(alpha: 0.82),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircleAvatar(
-                      radius: 3,
-                      backgroundColor: theme.brightness == Brightness.dark
-                          ? const Color(0xFF4ADEB0)
-                          : theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'SANCTUARY SYNC • ACTIVE',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1093,15 +1121,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       borderRadius: BorderRadius.circular(24),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface.withValues(alpha: 0.82),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: theme.colorScheme.outline.withValues(alpha: 0.22),
-            ),
-          ),
+        child: AnimatedBuilder(
+          animation: _locationAttentionController,
+          builder: (context, child) {
+            final attention = _locationAttention.value;
+            return Container(
+              key: const ValueKey('onboarding-location-card'),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Color.lerp(
+                  theme.colorScheme.surface.withValues(alpha: 0.82),
+                  theme.colorScheme.errorContainer.withValues(alpha: 0.82),
+                  attention,
+                ),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: Color.lerp(
+                    theme.colorScheme.outline.withValues(alpha: 0.22),
+                    theme.colorScheme.error,
+                    attention,
+                  )!,
+                  width: 1 + attention,
+                ),
+              ),
+              child: child,
+            );
+          },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1170,56 +1215,71 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: theme.colorScheme.primary.withValues(
-                      alpha: 0.16,
-                    ),
-                    foregroundColor: theme.colorScheme.primary,
-                    child: const Icon(Icons.location_on_outlined, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: const ValueKey('onboarding-location-action'),
+                  onTap: _locating ? null : _useCurrentLocation,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Row(
                       children: [
-                        Text(
-                          'CURRENT DETECTED LOCATION',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: theme.colorScheme.primary.withValues(
+                            alpha: 0.16,
+                          ),
+                          foregroundColor: theme.colorScheme.primary,
+                          child: const Icon(
+                            Icons.location_on_outlined,
+                            size: 24,
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          widget.settings.locationName ?? 'Location not set',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'CURRENT DETECTED LOCATION',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.6,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                widget.settings.locationName ??
+                                    'Location not set',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (coordinates != null)
+                                Text(
+                                  coordinates,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                )
+                              else
+                                Text(
+                                  'Tap to detect your location or search for a city.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        if (coordinates != null)
-                          Text(
-                            coordinates,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          )
-                        else
-                          Text(
-                            'Use GPS or search for your city.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
               const SizedBox(height: 14),
               SizedBox(
@@ -1570,7 +1630,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'COMPLETE SETUP & ENTER SUBHANI',
+                      'COMPLETE SETUP & ENTER',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: _actionForeground,

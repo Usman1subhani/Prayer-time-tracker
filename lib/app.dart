@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/app_settings.dart';
 import 'core/app_theme.dart';
-import 'features/onboarding/onboarding_screen.dart';
-import 'features/navigation/app_shell.dart';
+import 'features/splash/startup_splash_screen.dart';
 
 class AzanApp extends StatelessWidget {
   const AzanApp({required this.settings, super.key});
@@ -15,14 +14,12 @@ class AzanApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: settings,
       builder: (context, _) => MaterialApp(
-        title: 'Subhani',
+        title: 'Azan Plus Dua',
         debugShowCheckedModeBanner: false,
         themeMode: settings.themeMode,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
-        home: settings.onboardingCompleted
-            ? AppShell(settings: settings)
-            : OnboardingScreen(settings: settings),
+        home: StartupSplashScreen(settings: settings),
       ),
     );
   }

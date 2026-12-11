@@ -140,22 +140,14 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     final theme = Theme.of(context);
     return Row(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Image.asset(
-            'lib/assets/Images/subhani_logo.png',
-            width: 44,
-            height: 44,
-            fit: BoxFit.cover,
-          ),
-        ),
-        const SizedBox(width: 10),
+        Icon(Icons.auto_awesome, color: theme.colorScheme.secondary),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'SUBHANI SANCTUARY',
+                'AZAN PLUS DUA',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.secondary,
                   fontWeight: FontWeight.w800,
