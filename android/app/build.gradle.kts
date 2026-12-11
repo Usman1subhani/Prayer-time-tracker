@@ -24,6 +24,12 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    packaging {
+        jniLibs {
+            excludes += "**/x86_64/**"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -40,6 +46,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     signingConfigs {

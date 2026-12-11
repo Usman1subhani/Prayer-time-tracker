@@ -1,7 +1,7 @@
 name: azan_app
 description: "Prayer times, qibla direction, and local prayer reminders."
 publish_to: 'none'
-version: 1.0.0+2
+version: 1.0.1+3
 
 environment:
   sdk: ^3.14.0
