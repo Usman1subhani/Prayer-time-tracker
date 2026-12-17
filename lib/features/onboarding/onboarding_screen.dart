@@ -299,11 +299,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           SafeArea(
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
-                  child: _page == 2
-                      ? _setupProgressHeader(context)
-                      : Row(
+                if (_page != 1)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+                    child: _page == 2
+                        ? _setupProgressHeader(context)
+                        : Row(
                           children: [
                             if (_page > 0)
                               IconButton(
@@ -344,7 +345,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             ),
                           ],
                         ),
-                ),
+                  ),
                 Expanded(
                   child: PageView(
                     controller: _pages,
@@ -525,13 +526,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         child: Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                'BEGIN YOUR JOURNEY',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: _actionForeground,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 2,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'BEGIN YOUR JOURNEY',
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: _actionForeground,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 2,
+                                  ),
                                 ),
                               ),
                             ),
@@ -664,77 +670,49 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget _benefitsPage(BuildContext context) {
     final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).height < 740;
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        top: compact ? 8 : 12,
-        bottom: compact ? 12 : 18,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _mosqueBanner(context, height: compact ? 128 : 150),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: compact ? 8 : 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(height: compact ? 12 : 16),
-                _featureRow(
-                  context,
-                  Icons.volume_up_rounded,
-                  'Intelligent Azan Automation',
-                  'Adaptive volume & dignified acoustic pacing',
-                ),
-                SizedBox(height: compact ? 10 : 12),
-                _duaFeatureCard(context),
-                SizedBox(height: compact ? 14 : 18),
-                Text(
-                  'Never Miss a Moment of Devotion',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    height: 1.55,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Experience punctual, automated Azan recitations followed '
-                  'seamlessly by the traditional Dua after Azan, tailored to your '
-                  'precise geographic coordinates.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
-                SizedBox(height: compact ? 14 : 20),
-                _gradientContinueButton(context),
-                const SizedBox(height: 4),
-                TextButton(
-                  onPressed: _restoreSetup,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
+                _mosqueBanner(context, height: compact ? 128 : 150),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.history_rounded,
-                        size: 18,
-                        color: theme.colorScheme.secondary,
+                      SizedBox(height: compact ? 12 : 16),
+                      _featureRow(
+                        context,
+                        Icons.volume_up_rounded,
+                        'Intelligent Azan Automation',
+                        'Adaptive volume & dignified acoustic pacing',
                       ),
-                      const SizedBox(width: 8),
+                      SizedBox(height: compact ? 10 : 12),
+                      _duaFeatureCard(context),
+                      SizedBox(height: compact ? 14 : 18),
                       Text(
-                        'Already configured? ',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        'Never Miss a Moment of Devotion',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          height: 1.55,
                         ),
                       ),
+                      const SizedBox(height: 10),
                       Text(
-                        'Restore settings',
+                        'Experience punctual, automated Azan recitations followed '
+                        'seamlessly by the traditional Dua after Azan, tailored to your '
+                        'precise geographic coordinates.',
+                        textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.secondary,
-                          fontWeight: FontWeight.w700,
-                          decoration: TextDecoration.underline,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.5,
                         ),
                       ),
                     ],
@@ -743,8 +721,46 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _gradientContinueButton(context),
+              TextButton(
+                onPressed: _restoreSetup,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.history_rounded,
+                      size: 18,
+                      color: theme.colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Already configured? ',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      'Restore settings',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.secondary,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -997,13 +1013,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'CONTINUE',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: _actionForeground,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'CONTINUE',
+                        maxLines: 1,
+                        softWrap: false,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: _actionForeground,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                        ),
                       ),
                     ),
                   ),
@@ -1290,7 +1311,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     Icons.search_rounded,
                     color: theme.colorScheme.secondary,
                   ),
-                  label: const Text('Change City or Manual Search'),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Change City or Manual Search',
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
                     backgroundColor: theme.colorScheme.surfaceContainerHigh,
@@ -1629,13 +1657,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   const Icon(Icons.check_rounded, color: _actionForeground),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      'COMPLETE SETUP & ENTER',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: _actionForeground,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.7,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'COMPLETE SETUP & ENTER',
+                        maxLines: 1,
+                        softWrap: false,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: _actionForeground,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
+                        ),
                       ),
                     ),
                   ),

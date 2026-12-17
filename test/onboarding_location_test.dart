@@ -93,4 +93,49 @@ void main() {
       tester.getSize(find.byType(PageView)).width,
     );
   });
+
+  testWidgets('second onboarding page keeps its photo and action visible', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 1600);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await AppSettings.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: OnboardingScreen(settings: settings),
+          ),
+        ),
+      ),
+    );
+
+    final beginButton = find.text('BEGIN YOUR JOURNEY');
+    await tester.ensureVisible(beginButton);
+    await tester.tap(beginButton);
+    await tester.pumpAndSettle();
+
+    final pageView = find.byType(PageView);
+    final banner = find.byKey(const ValueKey('onboarding-mosque-banner'));
+    final continueButton = find.text('CONTINUE');
+    final restoreButton = find.text('Restore settings');
+    expect(find.text('2/3'), findsNothing);
+    expect(
+      tester.getTopLeft(banner).dy,
+      closeTo(tester.getTopLeft(pageView).dy, 1),
+    );
+    expect(
+      tester.getBottomLeft(continueButton).dy,
+      lessThanOrEqualTo(tester.getBottomLeft(pageView).dy),
+    );
+    expect(
+      tester.getBottomLeft(restoreButton).dy,
+      lessThanOrEqualTo(tester.getBottomLeft(pageView).dy),
+    );
+  });
 }

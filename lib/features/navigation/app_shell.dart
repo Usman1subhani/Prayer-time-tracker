@@ -453,7 +453,7 @@ class _AppShellState extends State<AppShell> {
             ),
             NavigationDestination(
               icon: Icon(Icons.access_time),
-              label: 'Prayer times',
+              label: 'Prayers',
             ),
             NavigationDestination(
               icon: Icon(Icons.explore_outlined),

@@ -200,7 +200,14 @@ class _QiblaScreenState extends State<QiblaScreen> {
 
     return CustomScrollView(
       slivers: [
-        const SliverAppBar(title: Text('Qibla Direction'), pinned: true),
+        const SliverAppBar(
+          title: Text(
+            'Qibla Direction',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          pinned: true,
+        ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           sliver: SliverList(
@@ -370,7 +377,14 @@ class _QiblaScreenState extends State<QiblaScreen> {
                           ? null
                           : () => _copyBearing(context, bearing),
                       icon: const Icon(Icons.copy_outlined),
-                      label: const Text('Copy bearing'),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Copy bearing',
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -378,7 +392,14 @@ class _QiblaScreenState extends State<QiblaScreen> {
                     child: FilledButton.icon(
                       onPressed: widget.onChangeLocation,
                       icon: const Icon(Icons.my_location),
-                      label: const Text('Change location'),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Change location',
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
                     ),
                   ),
                 ],

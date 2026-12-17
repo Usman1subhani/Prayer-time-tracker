@@ -197,6 +197,8 @@ class HomeScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         _dateLabel(now),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -240,6 +242,8 @@ class HomeScreen extends StatelessWidget {
                       ),
                       Text(
                         hijriCalendarLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -294,15 +298,19 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
                 const SizedBox(width: 7),
-                Text(
-                  'UPCOMING PRAYER',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.secondary,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
+                Expanded(
+                  child: Text(
+                    'UPCOMING PRAYER',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.secondary,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 _smallBadge(
                   context,
                   Icons.circle,
@@ -353,11 +361,17 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 7),
-                      Text(
-                        _formatTime(next.time),
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w800,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _formatTime(next.time),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
@@ -378,11 +392,14 @@ class HomeScreen extends StatelessWidget {
                       const SizedBox(height: 8),
                       Text(
                         _formatCountdown(remaining),
+                        maxLines: 1,
+                        softWrap: false,
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.bold,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 7),
                       LinearProgressIndicator(
@@ -428,6 +445,8 @@ class HomeScreen extends StatelessWidget {
         Expanded(
           child: Text(
             'Today’s Schedule',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -437,7 +456,10 @@ class HomeScreen extends StatelessWidget {
           _smallBadge(context, Icons.tune, 'Hanafi', theme.colorScheme.primary),
         TextButton(
           onPressed: onShowPrayerTimes,
-          child: const Text('Full schedule  ›'),
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Full schedule  ›', maxLines: 1, softWrap: false),
+          ),
         ),
       ],
     );
