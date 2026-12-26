@@ -15,6 +15,7 @@ internal object PrayerAudioScheduler {
     private const val EVENTS = "events"
     private const val ACTION_PLAY = "com.usman1subhani.subhani.PLAY_PRAYER_AUDIO"
     private const val FIRST_REQUEST_CODE = 6000
+    const val EXTRA_SCHEDULED_TIME = "scheduled_time"
 
     fun configure(context: Context, arguments: Map<*, *>) {
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -104,7 +105,7 @@ internal object PrayerAudioScheduler {
         timestamp: Long,
         requestCode: Int,
     ) {
-        val pendingIntent = pendingIntent(context, requestCode)
+        val pendingIntent = pendingIntent(context, requestCode, timestamp)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -116,8 +117,16 @@ internal object PrayerAudioScheduler {
         }
     }
 
-    private fun pendingIntent(context: Context, requestCode: Int): PendingIntent {
-        val intent = Intent(context, PrayerAudioReceiver::class.java).setAction(ACTION_PLAY)
+    private fun pendingIntent(
+        context: Context,
+        requestCode: Int,
+        timestamp: Long? = null,
+    ): PendingIntent {
+        val intent = Intent(context, PrayerAudioReceiver::class.java)
+            .setAction(ACTION_PLAY)
+        if (timestamp != null) {
+            intent.putExtra(EXTRA_SCHEDULED_TIME, timestamp)
+        }
         return PendingIntent.getBroadcast(
             context,
             requestCode,

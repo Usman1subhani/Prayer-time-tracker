@@ -68,8 +68,11 @@ For signing files stored outside the checkout, set
 Build the Play Store bundle with:
 
 ```powershell
-flutter build appbundle --release --split-debug-info=build\release-symbols
+flutter build appbundle --release --dart-define=ENABLE_ASSISTANT=false --split-debug-info=build\release-symbols
 ```
+
+The Assistant screen remains available in builds that omit this define or set
+`ENABLE_ASSISTANT=true`.
 
 This keeps Dart symbol maps out of the bundle. Archive `build\release-symbols`
 for each release so Dart crash stack traces can be symbolized later. This

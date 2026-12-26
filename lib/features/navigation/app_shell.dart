@@ -24,6 +24,12 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _assistantEnabled = bool.fromEnvironment(
+    'ENABLE_ASSISTANT',
+    defaultValue: true,
+  );
+  static const _settingsTabIndex = _assistantEnabled ? 4 : 3;
+
   final Geocoding _geocoding = Geocoding();
   late DateTime _now;
   late final Timer _clock;
@@ -411,18 +417,23 @@ class _AppShellState extends State<AppShell> {
         now: _now,
         onChangeLocation: _showLocationOptions,
         onShowPrayerTimes: () => _selectTab(1),
-        onOpenSettings: () => _selectTab(4),
+        onOpenSettings: () => _selectTab(_settingsTabIndex),
       ),
       PrayerTimesScreen(
         settings: widget.settings,
         now: _now,
-        onOpenSettings: () => _selectTab(4),
+        onOpenSettings: () => _selectTab(_settingsTabIndex),
       ),
       QiblaScreen(
         settings: widget.settings,
         onChangeLocation: _showLocationOptions,
       ),
-      const AssistantScreen(),
+      if (_assistantEnabled)
+        AssistantScreen(
+          settings: widget.settings,
+          onOpenSettings: () => _selectTab(_settingsTabIndex),
+          onSettingsChanged: _scheduleNotifications,
+        ),
       SettingsScreen(
         settings: widget.settings,
         onChangeLocation: _showLocationOptions,
@@ -445,7 +456,7 @@ class _AppShellState extends State<AppShell> {
         child: NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: _selectTab,
-          destinations: const [
+          destinations: [
             NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home_rounded),
@@ -460,10 +471,11 @@ class _AppShellState extends State<AppShell> {
               selectedIcon: Icon(Icons.explore),
               label: 'Qibla',
             ),
-            NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              label: 'Assistant',
-            ),
+            if (_assistantEnabled)
+              const NavigationDestination(
+                icon: Icon(Icons.chat_bubble_outline),
+                label: 'Assistant',
+              ),
             NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           ],
         ),

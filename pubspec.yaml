@@ -1,7 +1,7 @@
 name: azan_app
 description: "Prayer times, qibla direction, and local prayer reminders."
 publish_to: 'none'
-version: 1.0.1+4
+version: 1.0.2+8
 
 environment:
   sdk: ^3.14.0
@@ -24,6 +24,8 @@ dependencies:
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
   timezone_finder: ^1.0.2
+  speech_to_text: ^7.3.0
+  flutter_tts: ^4.2.3
 
 dev_dependencies:
   flutter_test:

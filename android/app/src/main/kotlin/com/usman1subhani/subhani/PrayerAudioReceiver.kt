@@ -20,6 +20,16 @@ class PrayerAudioReceiver : BroadcastReceiver() {
             return
         }
 
+        val scheduledTime = intent.getLongExtra(
+            PrayerAudioScheduler.EXTRA_SCHEDULED_TIME,
+            -1L,
+        )
+        val age = System.currentTimeMillis() - scheduledTime
+        if (scheduledTime < 0L || age > MAX_LATE_ALARM_AGE_MS) {
+            Log.i("PrayerAudioReceiver", "Ignoring an expired prayer audio alarm")
+            return
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 context.startForegroundService(Intent(context, PrayerAudioService::class.java))
@@ -35,5 +45,6 @@ class PrayerAudioReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_STOP = "com.usman1subhani.subhani.STOP_PRAYER_AUDIO"
+        private const val MAX_LATE_ALARM_AGE_MS = 15 * 60 * 1000L
     }
 }
