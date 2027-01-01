@@ -16,9 +16,19 @@ void main() {
   testWidgets('assistant shows a simple voice interface with examples', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final settings = await AppSettings.load();
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
         home: AssistantScreen(
           settings: settings,
           onNavigate: (_) async {},
@@ -34,6 +44,12 @@ void main() {
       find.text('Volume barha do aur Azan ke baad dua band kar do'),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pump();
+
     expect(find.text('Agli namaz ka waqt batao'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

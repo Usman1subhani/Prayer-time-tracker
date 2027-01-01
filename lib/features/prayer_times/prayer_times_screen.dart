@@ -372,18 +372,31 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 ),
               ),
             ),
-            Row(
-              children: [
-                _solarTime(context, 'Sunrise', schedule.sunrise),
-                _solarTime(context, 'Solar noon', dhuhr.time),
-                _solarTime(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final sunrise = _solarTime(
+                  context,
+                  'Sunrise',
+                  schedule.sunrise,
+                );
+                final noon = _solarTime(context, 'Solar noon', dhuhr.time);
+                final asrTime = _solarTime(
                   context,
                   'Asr',
                   asr.time,
                   active: nextPrayer?.name == 'Asr',
-                ),
-                _solarTime(context, 'Sunset', maghrib.time),
-              ],
+                );
+                final sunset = _solarTime(context, 'Sunset', maghrib.time);
+                if (constraints.maxWidth < 280) {
+                  return Column(
+                    children: [
+                      Row(children: [sunrise, noon]),
+                      Row(children: [asrTime, sunset]),
+                    ],
+                  );
+                }
+                return Row(children: [sunrise, noon, asrTime, sunset]);
+              },
             ),
           ],
         ),

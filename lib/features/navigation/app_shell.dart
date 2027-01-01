@@ -488,6 +488,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final compactNavigation = MediaQuery.sizeOf(context).width < 380;
     final screens = [
       HomeScreen(
         settings: widget.settings,
@@ -533,6 +534,7 @@ class _AppShellState extends State<AppShell> {
         child: NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: _selectTab,
+          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
           destinations: [
             NavigationDestination(
               icon: Icon(Icons.home_outlined),
@@ -541,19 +543,22 @@ class _AppShellState extends State<AppShell> {
             ),
             NavigationDestination(
               icon: Icon(Icons.access_time),
-              label: 'Prayers',
+              label: compactNavigation ? 'Pray' : 'Prayers',
             ),
             if (_assistantEnabled)
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Icons.chat_bubble_outline),
-                label: 'Assistant',
+                label: compactNavigation ? 'Assist' : 'Assistant',
               ),
             NavigationDestination(
               icon: Icon(Icons.explore_outlined),
               selectedIcon: Icon(Icons.explore),
               label: 'Qibla',
             ),
-            NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
+            NavigationDestination(
+              icon: Icon(Icons.tune),
+              label: compactNavigation ? 'Setup' : 'Settings',
+            ),
           ],
         ),
       ),

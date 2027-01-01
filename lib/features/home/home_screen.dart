@@ -294,92 +294,114 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    'UPCOMING PRAYER',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.secondary,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _smallBadge(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final badge = _smallBadge(
                   context,
                   Icons.circle,
                   settings.notificationsEnabled && settings.adhanEnabled
                       ? 'Live Azan Sync'
                       : 'Azan playback off',
                   theme.colorScheme.primary,
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
+                );
+                final heading = Row(
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 9,
+                      color: theme.colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'UPCOMING PRAYER',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.secondary,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                    if (constraints.maxWidth >= 320) ...[
+                      const SizedBox(width: 8),
+                      badge,
+                    ],
+                  ],
+                );
+                if (constraints.maxWidth < 320) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              next.name,
-                              style: theme.textTheme.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _arabicName(next.name),
-                            textDirection: TextDirection.rtl,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              color: theme.colorScheme.secondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        nextIsTomorrow
-                            ? 'Tomorrow'
-                            : _prayerDescription(next.name),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _formatTime(next.time),
-                          maxLines: 1,
-                          softWrap: false,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                      heading,
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: badge,
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Container(
-                  width: 124,
+                  );
+                }
+                return heading;
+              },
+            ),
+            const SizedBox(height: 18),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 360;
+                final prayerDetails = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            next.name,
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _arabicName(next.name),
+                          textDirection: TextDirection.rtl,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: theme.colorScheme.secondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      nextIsTomorrow
+                          ? 'Tomorrow'
+                          : _prayerDescription(next.name),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _formatTime(next.time),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+                final countdown = Container(
+                  width: compact ? double.infinity : 124,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
@@ -411,8 +433,27 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-              ],
+                );
+
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      prayerDetails,
+                      const SizedBox(height: 12),
+                      countdown,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: prayerDetails),
+                    const SizedBox(width: 10),
+                    countdown,
+                  ],
+                );
+              },
             ),
             if (jamaatTime != null && jamaatTime.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -440,28 +481,71 @@ class HomeScreen extends StatelessWidget {
 
   Widget _scheduleHeading(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            'Today’s Schedule',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final titleAndBadge = Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Today’s Schedule',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
-          ),
-        ),
-        if (settings.hanafiAsr)
-          _smallBadge(context, Icons.tune, 'Hanafi', theme.colorScheme.primary),
-        TextButton(
+            if (settings.hanafiAsr)
+              _smallBadge(
+                context,
+                Icons.tune,
+                'Hanafi',
+                theme.colorScheme.primary,
+              ),
+          ],
+        );
+        final scheduleButton = TextButton(
           onPressed: onShowPrayerTimes,
           child: const FittedBox(
             fit: BoxFit.scaleDown,
             child: Text('Full schedule  ›', maxLines: 1, softWrap: false),
           ),
-        ),
-      ],
+        );
+        if (constraints.maxWidth < 340) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              titleAndBadge,
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: scheduleButton,
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Today’s Schedule',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            if (settings.hanafiAsr)
+              _smallBadge(
+                context,
+                Icons.tune,
+                'Hanafi',
+                theme.colorScheme.primary,
+              ),
+            scheduleButton,
+          ],
+        );
+      },
     );
   }
 
@@ -536,85 +620,107 @@ class HomeScreen extends StatelessWidget {
         : isNext
         ? theme.colorScheme.onPrimary
         : theme.colorScheme.primary;
+    final avatar = CircleAvatar(
+      radius: 18,
+      backgroundColor: isNext
+          ? theme.colorScheme.primary
+          : theme.colorScheme.surfaceContainerHigh,
+      child: Icon(_prayerIcon(name), size: 18, color: iconColor),
+    );
+    final nameLine = Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          name,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Text(
+          _arabicName(name),
+          textDirection: TextDirection.rtl,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.secondary,
+          ),
+        ),
+        if (isNext)
+          _smallBadge(context, Icons.circle, 'NEXT', theme.colorScheme.primary),
+      ],
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        nameLine,
+        const SizedBox(height: 2),
+        Text(
+          jamaatTime != null && jamaatTime.isNotEmpty
+              ? 'Jamaat ${_formatSavedTime(jamaatTime)}'
+              : subtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    final timeLabel = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          _formatTime(time),
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: isNext ? theme.colorScheme.primary : null,
+          ),
+        ),
+        if (isPast && !isNext)
+          Text(
+            'Passed',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
     return Container(
       color: isNext ? theme.colorScheme.primaryContainer : null,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: isNext
-                ? theme.colorScheme.primary
-                : theme.colorScheme.surfaceContainerHigh,
-            child: Icon(_prayerIcon(name), size: 18, color: iconColor),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 320) {
+            return Row(
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _arabicName(name),
-                      textDirection: TextDirection.rtl,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.secondary,
-                      ),
-                    ),
-                    if (isNext) ...[
-                      const SizedBox(width: 6),
-                      _smallBadge(
-                        context,
-                        Icons.circle,
-                        'NEXT',
-                        theme.colorScheme.primary,
+                avatar,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      details,
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: timeLabel,
                       ),
                     ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  jamaatTime != null && jamaatTime.isNotEmpty
-                      ? 'Jamaat ${_formatSavedTime(jamaatTime)}'
-                      : subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            );
+          }
+          return Row(
             children: [
-              Text(
-                _formatTime(time),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isNext ? theme.colorScheme.primary : null,
-                ),
-              ),
-              if (isPast && !isNext)
-                Text(
-                  'Passed',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+              avatar,
+              const SizedBox(width: 12),
+              Expanded(child: details),
+              const SizedBox(width: 8),
+              timeLabel,
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
