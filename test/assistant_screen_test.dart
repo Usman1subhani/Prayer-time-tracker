@@ -13,7 +13,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  testWidgets('assistant shows the accessible microphone interface', (
+  testWidgets('assistant shows a simple voice interface with examples', (
     tester,
   ) async {
     final settings = await AppSettings.load();
@@ -27,8 +27,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Subhani Voice Assistant'), findsOneWidget);
-    expect(find.byIcon(Icons.mic), findsOneWidget);
-    expect(find.text('Press the microphone and speak'), findsOneWidget);
+    expect(find.text('Awaz se madad'), findsOneWidget);
+    expect(find.text('Start speaking'), findsOneWidget);
+    expect(find.text('Shafi ko Hanafi kar do'), findsOneWidget);
+    expect(find.text('Volume barha do'), findsOneWidget);
+    expect(find.text('Azan dua on kar do'), findsOneWidget);
   });
 }

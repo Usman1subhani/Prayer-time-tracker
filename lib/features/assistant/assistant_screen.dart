@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_settings.dart';
+import 'command_parser.dart';
 import 'speech_recognition_service.dart';
 import 'speech_response_service.dart';
 import 'voice_assistant_service.dart';
@@ -31,8 +32,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
   String? _error;
   bool _listening = false;
   bool _processing = false;
-  List<String> _detectedCommands = const [];
-  List<_CommandStatus> _commandStatuses = const [];
 
   @override
   void initState() {
@@ -55,6 +54,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Future<void> _startListening() async {
+    if (_listening || _processing) return;
     final permissionError = await _recognition.requestMicrophonePermission();
     if (!mounted) return;
     if (permissionError != null) {
@@ -69,9 +69,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
     if (!mounted) return;
     if (!available) {
       setState(() {
-        _error = 'Speech recognition is unavailable on this device. Please type is not available.';
-        _spokenResponse =
-            'Device speech recognition is unavailable. Try again later.';
+        _error =
+            'Is device par awaz pehchanne ki sahulat dastiyab nahi. '
+            'Kuch der baad koshish karein.';
+        _spokenResponse = 'Awaz pehchanne ki sahulat dastiyab nahi. Baad mein koshish karein.';
       });
       await _speechResponse.speak(_spokenResponse);
       return;
@@ -80,10 +81,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
     String? localeId;
     try {
       final locales = await _recognition.supportedLocales();
-      final urdu = locales.where(
-        (locale) => locale.localeId.toLowerCase().startsWith('ur'),
-      );
-      if (urdu.isNotEmpty) localeId = urdu.first.localeId;
+      for (final language in ['en-PK', 'en-IN', 'en-US', 'ur-PK']) {
+        final match = locales.where(
+          (locale) =>
+              locale.localeId.toLowerCase().replaceAll('_', '-') ==
+              language.toLowerCase(),
+        );
+        if (match.isNotEmpty) {
+          localeId = match.first.localeId;
+          break;
+        }
+      }
     } catch (_) {
       localeId = null;
     }
@@ -91,237 +99,276 @@ class _AssistantScreenState extends State<AssistantScreen> {
     setState(() {
       _error = null;
       _recognizedText = '';
+      _spokenResponse = '';
       _processing = false;
-      _detectedCommands = const [];
-      _commandStatuses = const [];
       _listening = true;
     });
 
-    await _recognition.listen(
-      localeId: localeId,
-      onResult: (text) {
-        if (!mounted) return;
-        setState(() => _recognizedText = text);
-      },
-    );
+    try {
+      await _recognition.listen(
+        localeId: localeId,
+        onResult: (text, _) {
+          if (!mounted) return;
+          setState(() => _recognizedText = text);
+        },
+        onDone: _stopAndProcess,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = 'Awaz sunne mein masla hua. Dobara koshish karein.';
+      setState(() {
+        _listening = false;
+        _processing = false;
+        _error = '$message ($error)';
+        _spokenResponse = message;
+      });
+      await _speakResponse(message);
+    }
   }
 
   Future<void> _stopAndProcess() async {
-    await _recognition.stop();
-    if (!mounted) return;
-    setState(() => _listening = false);
-    await _processRecognizedText();
-  }
-
-  Future<void> _cancelListening() async {
-    await _recognition.cancel();
-    if (!mounted) return;
+    if (!_listening || _processing) return;
     setState(() {
       _listening = false;
-      _processing = false;
-      _recognizedText = '';
-      _spokenResponse = 'Listening cancelled.';
-      _detectedCommands = const [];
-      _commandStatuses = const [];
+      _processing = true;
     });
+    await _recognition.stop();
+    if (!mounted) return;
+    await _processRecognizedText();
   }
 
   Future<void> _processRecognizedText() async {
     final text = _recognizedText.trim();
     if (text.isEmpty) {
       setState(() {
+        _processing = false;
         _error = 'No speech was detected.';
-        _spokenResponse = 'Please try again.';
+        _spokenResponse = 'Kuch sunai nahi diya. Dobara koshish karein.';
       });
-      await _speechResponse.speak(_spokenResponse);
+      await _speakResponse(_spokenResponse);
       return;
     }
 
     setState(() {
-      _processing = true;
       _error = null;
     });
 
     final outcome = await _assistant.process(text);
     if (!mounted) return;
 
-    final statuses = outcome.results
-        .map(
-          (result) =>
-              _CommandStatus(label: result.message, success: result.success),
-        )
-        .toList();
-
-    final detected = [
-      for (final status in statuses) status.label,
-      for (final item in outcome.unsupported) 'Unsupported: $item',
-    ];
-
-    final successMessages = outcome.results
-        .where((result) => result.success)
-        .map((result) => result.message)
-        .toList();
-    final failureMessages = outcome.results
-        .where((result) => !result.success)
-        .map((result) => result.message)
-        .toList();
-
-    var response = '';
+    final responseParts = <String>[];
     if (outcome.conflict) {
-      response = 'Hanafi aur Shafi dono aaye hain. Bata dijiye aap konsa madhab chahte hain.';
-    } else if (successMessages.isNotEmpty) {
-      response = successMessages.join(', ');
-      if (failureMessages.isNotEmpty) {
-        response += '. Kuch kaam nahi ho saka: ${failureMessages.join(', ')}';
-      }
-    } else if (outcome.unsupported.isNotEmpty) {
-      response = 'Maaf kijiye, ye command samajh nahi aayi. Koi doosri command try kijiye.';
-    } else if (failureMessages.isNotEmpty) {
-      response = 'Kaam nahi ho saka: ${failureMessages.join(', ')}';
-    } else {
-      response = 'Koi supported command nahi mila.';
+      responseParts.add(
+        'Hanafi aur Shafi dono ka hukm mila, Asr ka tareeqa nahi badla.',
+      );
     }
+    for (final result in outcome.results) {
+      responseParts.add(
+        _actionResultMessage(
+          result.action,
+          success: result.success,
+          details: result.message,
+        ),
+      );
+    }
+    for (final command in outcome.unsupported) {
+      responseParts.add('Yeh command samajh nahi aya: $command.');
+    }
+    if (responseParts.isEmpty) {
+      responseParts.add('Samajh nahi aya. Dobara koshish karein.');
+    }
+    final response = responseParts.join(' ');
 
     setState(() {
       _processing = false;
-      _detectedCommands = detected;
-      _commandStatuses = statuses;
       _spokenResponse = response;
     });
 
+    await _speakResponse(response);
+  }
+
+  Future<void> _speakResponse(String text) async {
     try {
-      await _speechResponse.speak(response);
-    } catch (_) {
+      await _speechResponse.speak(text);
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error =
-            'Text-to-speech is unavailable, but your response is shown below.';
+        _error = 'Awaaz se jawab nahi de sakte: $error';
       });
     }
+  }
+
+  String _actionResultMessage(
+    VoiceAction action, {
+    required bool success,
+    required String details,
+  }) {
+    if (!success) {
+      final actionName = switch (action.type) {
+        VoiceActionType.setHanafi => 'Asr ka Hanafi tareeqa',
+        VoiceActionType.setShafi => 'Asr ka Shafi tareeqa',
+        VoiceActionType.increaseVolume ||
+        VoiceActionType.decreaseVolume => 'Azan ki awaaz badalna',
+        VoiceActionType.setVolume => 'Azan ki awaaz set karna',
+        VoiceActionType.enableNotifications ||
+        VoiceActionType.disableNotifications => 'Namaz reminders badalna',
+        VoiceActionType.enableDua ||
+        VoiceActionType.disableDua => 'Azan ke baad dua ki setting badalna',
+        VoiceActionType.changeAzanAudio => 'Azan ki recording badalna',
+        VoiceActionType.playAzan => 'Azan ki recording chalana',
+        VoiceActionType.stopAzan => 'Azan ki recording rokna',
+        VoiceActionType.nextPrayer => 'Agli namaz ka waqt maloom karna',
+        VoiceActionType.openPrayerSettings => 'Namaz settings kholna',
+        VoiceActionType.unsupported => 'Command chalana',
+      };
+      return '$actionName nahi ho saka: $details.';
+    }
+
+    return switch (action.type) {
+      VoiceActionType.setHanafi => 'Asr ka Hanafi tareeqa set kar diya.',
+      VoiceActionType.setShafi => 'Asr ka Shafi tareeqa set kar diya.',
+      VoiceActionType.increaseVolume => 'Azan ki awaaz barha di.',
+      VoiceActionType.decreaseVolume => 'Azan ki awaaz kam kar di.',
+      VoiceActionType.setVolume =>
+        'Azan ki awaaz '
+            '${((double.tryParse(action.value ?? '') ?? 0) * 100).round()} feesad kar di.',
+      VoiceActionType.enableNotifications => 'Namaz reminders chalu kar diye.',
+      VoiceActionType.disableNotifications => 'Namaz reminders band kar diye.',
+      VoiceActionType.enableDua => 'Azan ke baad dua chalu kar di.',
+      VoiceActionType.disableDua => 'Azan ke baad dua band kar di.',
+      VoiceActionType.changeAzanAudio => 'Azan ki recording badal di.',
+      VoiceActionType.playAzan => 'Azan ki recording chala di.',
+      VoiceActionType.stopAzan => 'Azan ki recording rok di.',
+      VoiceActionType.nextPrayer => details,
+      VoiceActionType.openPrayerSettings => 'Namaz settings khol di.',
+      VoiceActionType.unsupported => 'Command chalaya nahi gaya.',
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Subhani Voice Assistant')),
+      appBar: AppBar(title: const Text('Awaz se madad')),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          children: [
+            Text(
+              _listening
+                  ? 'Sun raha hoon...'
+                  : _processing
+                  ? 'Samajh raha hoon...'
+                  : 'Boliye, main sun raha hoon',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            Semantics(
+              button: true,
+              label: _listening ? 'Stop listening' : 'Start speaking',
+              child: SizedBox(
+                width: double.infinity,
+                height: 104,
+                child: FilledButton.icon(
+                  onPressed: _processing
+                      ? null
+                      : _listening
+                      ? _stopAndProcess
+                      : _startListening,
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  icon: Icon(
+                    _listening ? Icons.graphic_eq : Icons.mic,
+                    size: 36,
+                  ),
+                  label: Text(
+                    _listening
+                        ? 'Stop listening'
+                        : _processing
+                        ? 'Zara rukain...'
+                        : 'Start speaking',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'Yeh bol kar dekhein',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const _ExampleCommand('Shafi ko Hanafi kar do'),
+            const _ExampleCommand('Volume barha do'),
+            const _ExampleCommand('Azan dua on kar do'),
+            if (_listening || _processing) ...[
+              const SizedBox(height: 20),
+              const LinearProgressIndicator(),
+            ],
+            if (_recognizedText.isNotEmpty)
+              _InfoCard(
+                title: 'Aap ne kaha',
+                text: _recognizedText,
+                icon: Icons.record_voice_over_outlined,
+              ),
+            if (_spokenResponse.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _InfoCard(
+                title: 'Jawab',
+                text: _spokenResponse,
+                icon: Icons.volume_up_outlined,
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
               Text(
-                _listening
-                    ? 'Listening...'
-                    : _processing
-                    ? 'Processing...'
-                    : 'Press the microphone and speak',
-                style: theme.textTheme.titleMedium,
+                _error!,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
-              Semantics(
-                button: true,
-                label: _listening ? 'Stop listening' : 'Start voice assistant',
-                child: SizedBox(
-                  width: 112,
-                  height: 112,
-                  child: FilledButton(
-                    onPressed: _processing
-                        ? null
-                        : (_listening ? null : _startListening),
-                    style: FilledButton.styleFrom(
-                      shape: const CircleBorder(),
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: _listening
-                        ? const Icon(Icons.graphic_eq, size: 52)
-                        : const Icon(Icons.mic, size: 52),
-                  ),
-                ),
-              ),
-              if (_listening) ...[
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _stopAndProcess,
-                      icon: const Icon(Icons.stop),
-                      label: const Text('Stop & process'),
-                    ),
-                    const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: _cancelListening,
-                      child: const Text('Cancel'),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 20),
-              if (_recognizedText.isNotEmpty)
-                _InfoCard(
-                  title: 'Recognized speech',
-                  text: _recognizedText,
-                  icon: Icons.record_voice_over_outlined,
-                ),
-              if (_detectedCommands.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Detected commands',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                for (final status in _commandStatuses)
-                  Card(
-                    child: ListTile(
-                      leading: Icon(
-                        status.success
-                            ? Icons.check_circle
-                            : Icons.error_outline,
-                        color: status.success
-                            ? Colors.green
-                            : theme.colorScheme.error,
-                      ),
-                      title: Text(status.label),
-                      trailing: Text(status.success ? 'SUCCESS' : 'FAILED'),
-                    ),
-                  ),
-              ],
-              if (_spokenResponse.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _InfoCard(
-                  title: 'Assistant response',
-                  text: _spokenResponse,
-                  icon: Icons.volume_up_outlined,
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _CommandStatus {
-  const _CommandStatus({required this.label, required this.success});
+class _ExampleCommand extends StatelessWidget {
+  const _ExampleCommand(this.text);
 
-  final String label;
-  final bool success;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: const Icon(Icons.format_quote),
+        title: Text(
+          text,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
 }
 
 class _InfoCard extends StatelessWidget {

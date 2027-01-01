@@ -351,8 +351,9 @@ class _QiblaScreenState extends State<QiblaScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Magnetic compass readings can vary. Move the phone '
-                        'in a figure-eight to recalibrate.',
+                        'Hold flat with the screen facing up, or hold upright '
+                        'and point the back toward the Qibla marker. Move the '
+                        'phone in a figure-eight to recalibrate.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,

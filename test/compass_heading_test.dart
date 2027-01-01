@@ -37,17 +37,30 @@ void main() {
     expect(heading, closeTo(0, 0.001));
   });
 
-  test('returns no heading when the phone top edge points vertically', () {
+  test('uses the phone back when held upright', () {
     final heading = tiltCompensatedCompassHeading(
-      magneticX: 30,
+      magneticX: 0,
       magneticY: 0,
-      magneticZ: 40,
+      magneticZ: -30,
       gravityX: 0,
       gravityY: 9.8,
       gravityZ: 0,
     );
 
-    expect(heading, isNull);
+    expect(heading, closeTo(0, 0.001));
+  });
+
+  test('reports east when held upright and facing east', () {
+    final heading = tiltCompensatedCompassHeading(
+      magneticX: -30,
+      magneticY: 0,
+      magneticZ: 0,
+      gravityX: 0,
+      gravityY: 9.8,
+      gravityZ: 0,
+    );
+
+    expect(heading, closeTo(90, 0.001));
   });
 
   test('returns no heading when sensor vectors cannot determine north', () {

@@ -10,6 +10,13 @@ void main() {
     expect(result.actions.first.type, VoiceActionType.setHanafi);
   });
 
+  test('understands changing Shafi to Hanafi as one action', () {
+    final result = parser.parse('Shafi ko Hanafi kar do');
+    expect(result.conflict, isFalse);
+    expect(result.actions, hasLength(1));
+    expect(result.actions.single.type, VoiceActionType.setHanafi);
+  });
+
   test('parses Urdu Shafi command', () {
     final result = parser.parse('شافعی کر دو');
     expect(result.actions, hasLength(1));
@@ -27,6 +34,12 @@ void main() {
     );
   });
 
+  test('parses enabling Dua after Azan', () {
+    final result = parser.parse('Azan dua on kar do');
+    expect(result.actions, hasLength(1));
+    expect(result.actions.single.type, VoiceActionType.enableDua);
+  });
+
   test('parses set volume percentage', () {
     final result = parser.parse('Volume 50 percent kar do');
     expect(result.actions.first.type, VoiceActionType.setVolume);
@@ -38,6 +51,18 @@ void main() {
       'Volume barha do, Hanafi select kar do aur notifications on kar do',
     );
     expect(result.actions, hasLength(3));
+  });
+
+  test('preserves repeated commands as separate actions', () {
+    final result = parser.parse('Volume barha do aur volume barha do');
+
+    expect(result.actions, hasLength(2));
+    expect(
+      result.actions.every(
+        (action) => action.type == VoiceActionType.increaseVolume,
+      ),
+      isTrue,
+    );
   });
 
   test('detects conflicting madhab commands', () {

@@ -30,8 +30,15 @@ double? tiltCompensatedCompassHeading({
 
   final northY = az * eastX - ax * eastZ;
   final horizontalProjection = math.sqrt(eastY * eastY + northY * northY);
-  if (horizontalProjection < 0.25) return null;
+  if (horizontalProjection >= 0.25) {
+    final heading = math.atan2(eastY, northY) * 180 / math.pi;
+    return (heading + 360) % 360;
+  }
 
-  final heading = math.atan2(eastY, northY) * 180 / math.pi;
+  final northZ = ax * eastY - ay * eastX;
+  final backProjection = math.sqrt(eastZ * eastZ + northZ * northZ);
+  if (backProjection < 0.25) return null;
+
+  final heading = math.atan2(-eastZ, -northZ) * 180 / math.pi;
   return (heading + 360) % 360;
 }

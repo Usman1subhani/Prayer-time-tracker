@@ -114,6 +114,22 @@ class CommandExecutor {
             success: true,
             message: 'Notifications disabled',
           );
+        case VoiceActionType.enableDua:
+          await settings.setDuaEnabled(true);
+          await onSettingsChanged();
+          return VoiceActionResult(
+            action: action,
+            success: true,
+            message: 'Dua after Azan enabled',
+          );
+        case VoiceActionType.disableDua:
+          await settings.setDuaEnabled(false);
+          await onSettingsChanged();
+          return VoiceActionResult(
+            action: action,
+            success: true,
+            message: 'Dua after Azan disabled',
+          );
         case VoiceActionType.changeAzanAudio:
           final selected = _findAudio(action.value);
           if (selected == null) {

@@ -6,6 +6,8 @@ enum VoiceActionType {
   setVolume,
   enableNotifications,
   disableNotifications,
+  enableDua,
+  disableDua,
   changeAzanAudio,
   playAzan,
   stopAzan,
@@ -19,8 +21,6 @@ class VoiceAction {
 
   final VoiceActionType type;
   final String? value;
-
-  String get key => value == null ? type.name : '${type.name}:$value';
 }
 
 class VoiceParseResult {
@@ -96,19 +96,33 @@ class CommandParser {
       );
     }
 
-    final unique = <String, VoiceAction>{};
-    for (final action in actions) {
-      unique.putIfAbsent(action.key, () => action);
-    }
-
     return VoiceParseResult(
-      actions: unique.values.toList(growable: false),
+      actions: actions.toList(growable: false),
       unsupported: unsupported,
       conflict: conflict,
     );
   }
 
   VoiceAction? _matchSegment(String text) {
+    if (_hasAny(text, ['shafi ko hanafi', 'shafi se hanafi']) &&
+        _hasAny(text, ['kar do', 'karo', 'set', 'change'])) {
+      return const VoiceAction(VoiceActionType.setHanafi);
+    }
+    if (_hasAny(text, ['hanafi ko shafi', 'hanafi se shafi']) &&
+        _hasAny(text, ['kar do', 'karo', 'set', 'change'])) {
+      return const VoiceAction(VoiceActionType.setShafi);
+    }
+
+    if (_hasAny(text, ['dua']) &&
+        _hasAny(text, ['azan', 'adhan', 'after azan', 'after adhan'])) {
+      if (_hasAny(text, ['off', 'band', 'disable', 'stop'])) {
+        return const VoiceAction(VoiceActionType.disableDua);
+      }
+      if (_hasAny(text, ['on', 'enable', 'start', 'chala', 'kar do'])) {
+        return const VoiceAction(VoiceActionType.enableDua);
+      }
+    }
+
     if (_hasAny(text, ['hanafi', 'حنفی', 'hanfi']) &&
         (_hasAny(text, [
           'select',
