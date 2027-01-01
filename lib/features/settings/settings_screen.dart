@@ -425,12 +425,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Card(
                     child: Column(
                       children: [
-                        const ListTile(
-                          leading: Icon(Icons.person_outline),
-                          title: Text('Developer'),
-                          subtitle: Text('Usman Subhani'),
-                        ),
-                        const Divider(height: 1, indent: 56),
                         ListTile(
                           leading: const Icon(Icons.info_outline),
                           title: const Text('App version'),

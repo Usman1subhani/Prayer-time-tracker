@@ -14,7 +14,8 @@ An offline-first Islamic prayer application for Android.
 - Next-prayer countdown and daily schedules
 - Android prayer notifications and reminders
 - Qibla compass
-- Voice assistant marked as coming soon
+- Voice assistant for in-app commands in English, Urdu, and Roman Urdu, with
+  spoken responses
 - Adhan and Dua settings
 - First-run setup for location, calculation method, Asr preference, and Adhan playback
 - Light, dark, and system themes
@@ -68,11 +69,12 @@ For signing files stored outside the checkout, set
 Build the Play Store bundle with:
 
 ```powershell
-flutter build appbundle --release --dart-define=ENABLE_ASSISTANT=false --split-debug-info=build\release-symbols
+flutter build appbundle --release --dart-define=ENABLE_ASSISTANT=true --split-debug-info=build\release-symbols
 ```
 
-The Assistant screen remains available in builds that omit this define or set
-`ENABLE_ASSISTANT=true`.
+Set `ENABLE_ASSISTANT=true` for Play Store builds that include the voice
+assistant. The Assistant is enabled by default; use `false` only for builds
+that intentionally omit it.
 
 This keeps Dart symbol maps out of the bundle. Archive `build\release-symbols`
 for each release so Dart crash stack traces can be symbolized later. This

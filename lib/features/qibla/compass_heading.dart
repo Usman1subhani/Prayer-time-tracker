@@ -42,3 +42,11 @@ double? tiltCompensatedCompassHeading({
   final heading = math.atan2(-eastZ, -northZ) * 180 / math.pi;
   return (heading + 360) % 360;
 }
+
+double trueNorthHeading({
+  required double magneticHeading,
+  required double declination,
+}) {
+  final heading = (magneticHeading + declination) % 360;
+  return heading < 0 ? heading + 360 : heading;
+}

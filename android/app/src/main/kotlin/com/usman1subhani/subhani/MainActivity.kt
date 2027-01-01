@@ -1,5 +1,6 @@
 package com.usman1subhani.subhani
 
+import android.hardware.GeomagneticField
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodChannel
@@ -24,6 +25,35 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.usman1subhani.subhani/qibla_compass",
+        ).setMethodCallHandler { call, result ->
+            if (call.method != "magneticDeclination") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+
+            val arguments = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+            val latitude = (arguments["latitude"] as? Number)?.toFloat()
+            val longitude = (arguments["longitude"] as? Number)?.toFloat()
+            if (latitude == null || longitude == null) {
+                result.error(
+                    "invalid_coordinates",
+                    "Latitude and longitude are required to calculate magnetic declination.",
+                    null,
+                )
+                return@setMethodCallHandler
+            }
+
+            val field = GeomagneticField(
+                latitude,
+                longitude,
+                0f,
+                System.currentTimeMillis(),
+            )
+            result.success(field.declination.toDouble())
         }
     }
 }

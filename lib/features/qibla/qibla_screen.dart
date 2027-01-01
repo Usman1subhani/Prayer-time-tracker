@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -24,13 +26,21 @@ class QiblaScreen extends StatefulWidget {
 }
 
 class _QiblaScreenState extends State<QiblaScreen> {
+  static const _compassChannel = MethodChannel(
+    'com.usman1subhani.subhani/qibla_compass',
+  );
+
   StreamSubscription<MagnetometerEvent>? _magnetometerSubscription;
   StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
   MagnetometerEvent? _magnetometer;
   double? _gravityX;
   double? _gravityY;
   double? _gravityZ;
-  double _heading = 0;
+  double? _heading;
+  double? _magneticDeclination;
+  String? _declinationLocationKey;
+  String? _declinationError;
+  bool _declinationResolved = false;
   double? _magneticField;
   double? _tilt;
   String _sensorMessage = 'Calibrating compass sensor';
@@ -43,10 +53,11 @@ class _QiblaScreenState extends State<QiblaScreen> {
       _onMagnetometer,
       onError: (Object error) {
         if (mounted) {
-          setState(
-            () => _sensorMessage =
-                'Compass sensor is unavailable. Check device sensors.',
-          );
+          setState(() {
+            _heading = null;
+            _sensorMessage =
+                'Compass sensor is unavailable. Check device sensors.';
+          });
         }
       },
     );
@@ -56,6 +67,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
         if (mounted) {
           setState(() {
             _tilt = null;
+            _heading = null;
             _sensorMessage = 'Accelerometer unavailable. Hold the phone level to use the compass.';
           });
         }
@@ -119,25 +131,18 @@ class _QiblaScreenState extends State<QiblaScreen> {
   }
 
   String _headingUnavailableMessage() {
-    final gravityX = _gravityX;
-    final gravityY = _gravityY;
-    final gravityZ = _gravityZ;
+    if (_declinationError != null) return _declinationError!;
+    if (!_declinationResolved) return 'Preparing compass for your location';
+
     if (_magnetometer == null ||
-        gravityX == null ||
-        gravityY == null ||
-        gravityZ == null) {
+        _gravityX == null ||
+        _gravityY == null ||
+        _gravityZ == null) {
       return 'Waiting for compass sensor readings';
     }
 
-    final magnitude = math.sqrt(
-      gravityX * gravityX + gravityY * gravityY + gravityZ * gravityZ,
-    );
-    if (magnitude > 0 &&
-        math.sqrt(1 - math.pow(gravityY / magnitude, 2).clamp(0.0, 1.0)) <
-            0.25) {
-      return 'Lay the phone flat with the screen facing up, then turn it horizontally';
-    }
-    return 'Compass reading is unstable. Move away from magnets and recalibrate';
+    return 'Compass reading is unstable. Move away from magnets and move the '
+        'phone slowly in a figure-eight.';
   }
 
   double? _calculateHeading() {
@@ -151,13 +156,19 @@ class _QiblaScreenState extends State<QiblaScreen> {
         gravityZ == null) {
       return null;
     }
-    return tiltCompensatedCompassHeading(
+    final magneticHeading = tiltCompensatedCompassHeading(
       magneticX: magnetic.x,
       magneticY: magnetic.y,
       magneticZ: magnetic.z,
       gravityX: gravityX,
       gravityY: gravityY,
       gravityZ: gravityZ,
+    );
+    final declination = _magneticDeclination;
+    if (magneticHeading == null || declination == null) return null;
+    return trueNorthHeading(
+      magneticHeading: magneticHeading,
+      declination: declination,
     );
   }
 
@@ -182,6 +193,78 @@ class _QiblaScreenState extends State<QiblaScreen> {
     return qiblaBearing(latitude, longitude);
   }
 
+  void _ensureDeclinationForLocation() {
+    final latitude = widget.settings.latitude;
+    final longitude = widget.settings.longitude;
+    final locationKey = latitude == null || longitude == null
+        ? ''
+        : '$latitude,$longitude';
+    if (_declinationLocationKey == locationKey) return;
+
+    _declinationLocationKey = locationKey;
+    _declinationError = null;
+    _declinationResolved = false;
+    _magneticDeclination = null;
+    _heading = null;
+    if (locationKey.isEmpty ||
+        defaultTargetPlatform != TargetPlatform.android) {
+      _magneticDeclination = 0;
+      _declinationResolved = true;
+      return;
+    }
+
+    unawaited(_loadMagneticDeclination(locationKey, latitude, longitude));
+  }
+
+  Future<void> _loadMagneticDeclination(
+    String locationKey,
+    double? latitude,
+    double? longitude,
+  ) async {
+    if (latitude == null || longitude == null) return;
+    try {
+      final declination = await _compassChannel.invokeMethod<double>(
+        'magneticDeclination',
+        {'latitude': latitude, 'longitude': longitude},
+      );
+      if (!mounted || _declinationLocationKey != locationKey) return;
+      if (declination == null || !declination.isFinite) {
+        _setDeclinationError(
+          locationKey,
+          'Could not calculate true north for this location.',
+        );
+        return;
+      }
+      setState(() {
+        _magneticDeclination = declination;
+        _declinationResolved = true;
+        _heading = _calculateHeading();
+        _sensorMessage = _heading == null
+            ? _headingUnavailableMessage()
+            : 'Compass sensor active';
+      });
+    } on PlatformException catch (error) {
+      _setDeclinationError(
+        locationKey,
+        error.message ?? 'Could not calculate true north for this location.',
+      );
+    } on MissingPluginException {
+      _setDeclinationError(
+        locationKey,
+        'True-north correction is unavailable on this device.',
+      );
+    }
+  }
+
+  void _setDeclinationError(String locationKey, String message) {
+    if (!mounted || _declinationLocationKey != locationKey) return;
+    setState(() {
+      _declinationError = message;
+      _sensorMessage = message;
+      _heading = null;
+    });
+  }
+
   @override
   void dispose() {
     _magnetometerSubscription?.cancel();
@@ -191,12 +274,16 @@ class _QiblaScreenState extends State<QiblaScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _ensureDeclinationForLocation();
     final theme = Theme.of(context);
     final bearing = _qiblaBearing;
+    final heading = _heading;
     final relative = bearing == null
         ? 0.0
-        : _angularDifferenceSigned(bearing, _heading);
-    final aligned = bearing != null && relative.abs() < 3;
+        : heading == null
+        ? 0.0
+        : _angularDifferenceSigned(bearing, heading);
+    final aligned = bearing != null && heading != null && relative.abs() < 3;
 
     return CustomScrollView(
       slivers: [
@@ -248,7 +335,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                                 CustomPaint(
                                   size: Size.square(diameter),
                                   painter: _CompassPainter(
-                                    heading: _heading,
+                                    heading: heading ?? 0,
                                     bearing: bearing,
                                     backgroundColor:
                                         theme.colorScheme.surfaceContainerLow,
@@ -284,6 +371,8 @@ class _QiblaScreenState extends State<QiblaScreen> {
                                       Icon(
                                         aligned
                                             ? Icons.gps_fixed
+                                            : heading == null
+                                            ? Icons.sensors_off_outlined
                                             : Icons.explore_outlined,
                                         size: 20,
                                         color: theme.colorScheme.primary,
@@ -337,6 +426,8 @@ class _QiblaScreenState extends State<QiblaScreen> {
                               child: Text(
                                 bearing == null
                                     ? 'Set a location to calculate direction'
+                                    : heading == null
+                                    ? _sensorMessage
                                     : aligned
                                     ? 'Near Qibla direction'
                                     : 'Turn phone toward the Qibla marker',

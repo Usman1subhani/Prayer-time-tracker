@@ -25,7 +25,7 @@ services.
   small phones, larger phones, tablets, and web without changing the product
   hierarchy. Use safe areas and scrolling rather than clipping controls.
 - The default app has five persistent bottom destinations: **Home**,
-  **Prayers**, **Qibla**, **Assistant**, and **Settings**. A release
+  **Prayers**, **Assistant**, **Qibla**, and **Settings**. A release
   configuration may hide Assistant, leaving four destinations.
 - Settings opens two pushed sub-pages: **Adhan Audio** and **Dua After Adhan**.
   Keep an obvious back affordance on both.

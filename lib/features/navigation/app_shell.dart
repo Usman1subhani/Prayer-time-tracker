@@ -31,6 +31,7 @@ class _AppShellState extends State<AppShell> {
     'ENABLE_ASSISTANT',
     defaultValue: true,
   );
+  static const _qiblaTabIndex = _assistantEnabled ? 3 : 2;
   static const _settingsTabIndex = _assistantEnabled ? 4 : 3;
 
   final Geocoding _geocoding = Geocoding();
@@ -102,7 +103,7 @@ class _AppShellState extends State<AppShell> {
       case VoiceActionType.openPrayerTimes:
         _selectTab(1);
       case VoiceActionType.openQibla:
-        _selectTab(2);
+        _selectTab(_qiblaTabIndex);
       case VoiceActionType.openPrayerSettings:
         _selectTab(_settingsTabIndex);
       case VoiceActionType.openAzanAudio:
@@ -500,16 +501,16 @@ class _AppShellState extends State<AppShell> {
         now: _now,
         onOpenSettings: () => _selectTab(_settingsTabIndex),
       ),
-      QiblaScreen(
-        settings: widget.settings,
-        onChangeLocation: _showLocationOptions,
-      ),
       if (_assistantEnabled)
         AssistantScreen(
           settings: widget.settings,
           onNavigate: _navigateFromAssistant,
           onSettingsChanged: _scheduleNotifications,
         ),
+      QiblaScreen(
+        settings: widget.settings,
+        onChangeLocation: _showLocationOptions,
+      ),
       SettingsScreen(
         settings: widget.settings,
         onChangeLocation: _showLocationOptions,
@@ -542,16 +543,16 @@ class _AppShellState extends State<AppShell> {
               icon: Icon(Icons.access_time),
               label: 'Prayers',
             ),
-            NavigationDestination(
-              icon: Icon(Icons.explore_outlined),
-              selectedIcon: Icon(Icons.explore),
-              label: 'Qibla',
-            ),
             if (_assistantEnabled)
               const NavigationDestination(
                 icon: Icon(Icons.chat_bubble_outline),
                 label: 'Assistant',
               ),
+            NavigationDestination(
+              icon: Icon(Icons.explore_outlined),
+              selectedIcon: Icon(Icons.explore),
+              label: 'Qibla',
+            ),
             NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           ],
         ),

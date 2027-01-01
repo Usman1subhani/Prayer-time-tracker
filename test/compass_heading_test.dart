@@ -76,4 +76,15 @@ void main() {
       isNull,
     );
   });
+
+  test('applies east and west magnetic declination to true north', () {
+    expect(
+      trueNorthHeading(magneticHeading: 350, declination: 20),
+      closeTo(10, 0.001),
+    );
+    expect(
+      trueNorthHeading(magneticHeading: 10, declination: -20),
+      closeTo(350, 0.001),
+    );
+  });
 }
