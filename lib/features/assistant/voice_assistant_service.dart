@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../../core/app_settings.dart';
 import 'command_executor.dart';
 import 'command_parser.dart';
@@ -19,11 +17,11 @@ class VoiceAssistantOutcome {
 class VoiceAssistantService {
   VoiceAssistantService({
     required AppSettings settings,
-    required VoidCallback onOpenSettings,
+    required Future<void> Function(VoiceAction action) onNavigate,
     required Future<void> Function() onSettingsChanged,
   }) : executor = CommandExecutor(
          settings: settings,
-         onOpenSettings: onOpenSettings,
+         onNavigate: onNavigate,
          onSettingsChanged: onSettingsChanged,
        );
 

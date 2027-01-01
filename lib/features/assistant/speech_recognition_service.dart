@@ -6,10 +6,12 @@ class SpeechRecognitionService {
 
   final SpeechToText _speech = SpeechToText();
   bool _available = false;
+  String? _lastError;
   void Function()? _onDone;
 
   bool get isListening => _speech.isListening;
   bool get isAvailable => _available;
+  String? get lastError => _lastError;
 
   Future<String?> requestMicrophonePermission() async {
     final status = await Permission.microphone.request();
@@ -21,8 +23,11 @@ class SpeechRecognitionService {
   }
 
   Future<bool> initialize() async {
+    _lastError = null;
     _available = await _speech.initialize(
-      onError: (_) {},
+      onError: (error) {
+        _lastError = error.toString();
+      },
       onStatus: (status) {
         if (status == 'done' || status == 'notListening') _onDone?.call();
       },
@@ -37,6 +42,7 @@ class SpeechRecognitionService {
     required void Function() onDone,
     String? localeId,
   }) async {
+    _lastError = null;
     _onDone = onDone;
     await _speech.listen(
       onResult: (result) =>

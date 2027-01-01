@@ -9,13 +9,13 @@ import 'voice_assistant_service.dart';
 class AssistantScreen extends StatefulWidget {
   const AssistantScreen({
     required this.settings,
-    required this.onOpenSettings,
+    required this.onNavigate,
     required this.onSettingsChanged,
     super.key,
   });
 
   final AppSettings settings;
-  final VoidCallback onOpenSettings;
+  final Future<void> Function(VoiceAction action) onNavigate;
   final Future<void> Function() onSettingsChanged;
 
   @override
@@ -40,7 +40,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _speechResponse = SpeechResponseService();
     _assistant = VoiceAssistantService(
       settings: widget.settings,
-      onOpenSettings: widget.onOpenSettings,
+      onNavigate: widget.onNavigate,
       onSettingsChanged: widget.onSettingsChanged,
     );
   }
@@ -81,7 +81,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
     String? localeId;
     try {
       final locales = await _recognition.supportedLocales();
-      for (final language in ['en-PK', 'en-IN', 'en-US', 'ur-PK']) {
+      for (final language in [
+        'ur-PK',
+        'ur-IN',
+        'ur',
+        'en-PK',
+        'en-IN',
+        'en-US',
+      ]) {
         final match = locales.where(
           (locale) =>
               locale.localeId.toLowerCase().replaceAll('_', '-') ==
@@ -140,12 +147,16 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Future<void> _processRecognizedText() async {
     final text = _recognizedText.trim();
     if (text.isEmpty) {
+      final recognitionError = _recognition.lastError;
+      final message = recognitionError == null
+          ? 'Kuch sunai nahi diya. Dobara koshish karein.'
+          : 'Awaz samajh nahi ayi. $recognitionError';
       setState(() {
         _processing = false;
-        _error = 'No speech was detected.';
-        _spokenResponse = 'Kuch sunai nahi diya. Dobara koshish karein.';
+        _error = recognitionError ?? 'No speech was detected.';
+        _spokenResponse = message;
       });
-      await _speakResponse(_spokenResponse);
+      await _speakResponse(message);
       return;
     }
 
@@ -172,7 +183,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       );
     }
     for (final command in outcome.unsupported) {
-      responseParts.add('Yeh command samajh nahi aya: $command.');
+      responseParts.add(_unsupportedFeatureMessage(command));
     }
     if (responseParts.isEmpty) {
       responseParts.add('Samajh nahi aya. Dobara koshish karein.');
@@ -185,6 +196,25 @@ class _AssistantScreenState extends State<AssistantScreen> {
     });
 
     await _speakResponse(response);
+  }
+
+  String _unsupportedFeatureMessage(String command) {
+    final normalized = command.toLowerCase();
+    if (normalized.contains('quran') ||
+        normalized.contains("qur'an") ||
+        normalized.contains('قرآن')) {
+      return 'Quran chalane ka feature is app mein mojood nahi.';
+    }
+    if (normalized.contains('camera') ||
+        normalized.contains('instagram') ||
+        normalized.contains('photo') ||
+        normalized.contains('تصویر') ||
+        normalized.contains('انسٹاگرام')) {
+      return 'Camera ya Instagram par photo upload karne ka feature is app '
+          'mein mojood nahi.';
+    }
+    return 'Maaf kijiye, "$command" ka feature is app mein nahi hai ya '
+        'command wazeh nahi thi.';
   }
 
   Future<void> _speakResponse(String text) async {
@@ -207,9 +237,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
       final actionName = switch (action.type) {
         VoiceActionType.setHanafi => 'Asr ka Hanafi tareeqa',
         VoiceActionType.setShafi => 'Asr ka Shafi tareeqa',
+        VoiceActionType.setCalculationMethod => 'Namaz calculation method',
+        VoiceActionType.setLocation => 'Location update',
         VoiceActionType.increaseVolume ||
         VoiceActionType.decreaseVolume => 'Azan ki awaaz badalna',
         VoiceActionType.setVolume => 'Azan ki awaaz set karna',
+        VoiceActionType.setAdhanMode => 'Azan ka format badalna',
+        VoiceActionType.setAdhanEnabled => 'Automatic Azan setting badalna',
+        VoiceActionType.setJamaatMode => 'Jamaat mode badalna',
+        VoiceActionType.setReminderMinutes => 'Prayer reminder ka waqt badalna',
+        VoiceActionType.setThemeMode => 'App ka theme badalna',
+        VoiceActionType.setPrayerAdjustment => 'Namaz ka waqt adjust karna',
+        VoiceActionType.setJamaatTime => 'Jamaat ka waqt set karna',
+        VoiceActionType.clearJamaatTime => 'Jamaat ka waqt hatana',
+        VoiceActionType.setQiblaHaptics => 'Qibla vibration setting badalna',
         VoiceActionType.enableNotifications ||
         VoiceActionType.disableNotifications => 'Namaz reminders badalna',
         VoiceActionType.enableDua ||
@@ -217,14 +258,27 @@ class _AssistantScreenState extends State<AssistantScreen> {
         VoiceActionType.changeAzanAudio => 'Azan ki recording badalna',
         VoiceActionType.playAzan => 'Azan ki recording chalana',
         VoiceActionType.stopAzan => 'Azan ki recording rokna',
+        VoiceActionType.playDuaRecitation => 'Dua ki recording chalana',
+        VoiceActionType.copyQiblaBearing => 'Qibla bearing copy karna',
+        VoiceActionType.copyDua => 'Dua copy karna',
+        VoiceActionType.openHome => 'Home screen kholna',
+        VoiceActionType.openPrayerTimes => 'Prayer times kholna',
+        VoiceActionType.openQibla => 'Qibla screen kholna',
         VoiceActionType.nextPrayer => 'Agli namaz ka waqt maloom karna',
         VoiceActionType.openPrayerSettings => 'Namaz settings kholna',
+        VoiceActionType.openAzanAudio => 'Azan audio screen kholna',
+        VoiceActionType.openDuaAfterAzan => 'Dua screen kholna',
+        VoiceActionType.openLocationOptions => 'Location options kholna',
+        VoiceActionType.useCurrentLocation => 'Current location hasil karna',
         VoiceActionType.unsupported => 'Command chalana',
       };
       return '$actionName nahi ho saka: $details.';
     }
 
     return switch (action.type) {
+      VoiceActionType.setCalculationMethod =>
+        '$details namaz calculation ke liye set kar diya.',
+      VoiceActionType.setLocation => 'Location ${action.value} set kar di.',
       VoiceActionType.setHanafi => 'Asr ka Hanafi tareeqa set kar diya.',
       VoiceActionType.setShafi => 'Asr ka Shafi tareeqa set kar diya.',
       VoiceActionType.increaseVolume => 'Azan ki awaaz barha di.',
@@ -232,15 +286,44 @@ class _AssistantScreenState extends State<AssistantScreen> {
       VoiceActionType.setVolume =>
         'Azan ki awaaz '
             '${((double.tryParse(action.value ?? '') ?? 0) * 100).round()} feesad kar di.',
+      VoiceActionType.setAdhanMode => '$details kar diya.',
+      VoiceActionType.setAdhanEnabled =>
+        action.value == 'true'
+            ? 'Automatic Azan chalu kar di.'
+            : 'Automatic Azan band kar di.',
+      VoiceActionType.setJamaatMode =>
+        action.value == 'true'
+            ? 'Jamaat mode chalu kar diya.'
+            : 'Jamaat mode band kar diya.',
+      VoiceActionType.setReminderMinutes =>
+        'Namaz se ${action.value} minute pehle reminder set kar diya.',
+      VoiceActionType.setThemeMode => '${action.value} theme laga diya.',
+      VoiceActionType.setPrayerAdjustment => '$details.',
+      VoiceActionType.setJamaatTime => '$details.',
+      VoiceActionType.clearJamaatTime => '$details.',
+      VoiceActionType.setQiblaHaptics =>
+        action.value == 'true'
+            ? 'Qibla vibration chalu kar di.'
+            : 'Qibla vibration band kar di.',
       VoiceActionType.enableNotifications => 'Namaz reminders chalu kar diye.',
       VoiceActionType.disableNotifications => 'Namaz reminders band kar diye.',
       VoiceActionType.enableDua => 'Azan ke baad dua chalu kar di.',
       VoiceActionType.disableDua => 'Azan ke baad dua band kar di.',
-      VoiceActionType.changeAzanAudio => 'Azan ki recording badal di.',
-      VoiceActionType.playAzan => 'Azan ki recording chala di.',
+      VoiceActionType.changeAzanAudio => '$details select kar di.',
+      VoiceActionType.playAzan => '$details chala di.',
       VoiceActionType.stopAzan => 'Azan ki recording rok di.',
+      VoiceActionType.playDuaRecitation => 'Dua ki recording chala di.',
+      VoiceActionType.copyQiblaBearing => 'Qibla bearing copy kar di.',
+      VoiceActionType.copyDua => 'Dua copy kar di.',
+      VoiceActionType.openHome => 'Home screen khol di.',
+      VoiceActionType.openPrayerTimes => 'Prayer times screen khol di.',
+      VoiceActionType.openQibla => 'Qibla screen khol di.',
       VoiceActionType.nextPrayer => details,
       VoiceActionType.openPrayerSettings => 'Namaz settings khol di.',
+      VoiceActionType.openAzanAudio => 'Azan audio screen khol di.',
+      VoiceActionType.openDuaAfterAzan => 'Azan ke baad dua screen khol di.',
+      VoiceActionType.openLocationOptions => 'Location options khol diye.',
+      VoiceActionType.useCurrentLocation => 'Current location set kar di.',
       VoiceActionType.unsupported => 'Command chalaya nahi gaya.',
     };
   }
@@ -313,8 +396,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ),
             const SizedBox(height: 12),
             const _ExampleCommand('Shafi ko Hanafi kar do'),
-            const _ExampleCommand('Volume barha do'),
-            const _ExampleCommand('Azan dua on kar do'),
+            const _ExampleCommand(
+              'Volume barha do aur Azan ke baad dua band kar do',
+            ),
+            const _ExampleCommand('Agli namaz ka waqt batao'),
+            const Padding(
+              padding: EdgeInsets.only(top: 4, bottom: 12),
+              child: Text(
+                'Main Home, Prayer Times, Qibla, namaz settings, Azan/Dua, '
+                'reminders, Jamaat aur theme controls chala sakta hoon. '
+                'Sirf app mein maujood features supported hain.',
+              ),
+            ),
             if (_listening || _processing) ...[
               const SizedBox(height: 20),
               const LinearProgressIndicator(),

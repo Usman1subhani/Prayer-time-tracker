@@ -9,9 +9,12 @@ import '../../core/app_settings.dart';
 import '../../core/notification_service.dart';
 import '../prayer_times/prayer_calculator.dart';
 import '../assistant/assistant_screen.dart';
+import '../assistant/command_parser.dart';
 import '../home/home_screen.dart';
 import '../prayer_times/prayer_times_screen.dart';
 import '../qibla/qibla_screen.dart';
+import '../settings/azan_audio_screen.dart';
+import '../settings/dua_after_screen.dart';
 import '../settings/settings_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -92,6 +95,59 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  Future<void> _navigateFromAssistant(VoiceAction action) async {
+    switch (action.type) {
+      case VoiceActionType.openHome:
+        _selectTab(0);
+      case VoiceActionType.openPrayerTimes:
+        _selectTab(1);
+      case VoiceActionType.openQibla:
+        _selectTab(2);
+      case VoiceActionType.openPrayerSettings:
+        _selectTab(_settingsTabIndex);
+      case VoiceActionType.openAzanAudio:
+        _selectTab(_settingsTabIndex);
+        unawaited(
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (context) => AzanAudioScreen(
+                settings: widget.settings,
+                onSettingsChanged: _scheduleNotifications,
+              ),
+            ),
+          ),
+        );
+      case VoiceActionType.openDuaAfterAzan:
+      case VoiceActionType.playDuaRecitation:
+        _selectTab(_settingsTabIndex);
+        unawaited(
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (context) => DuaAfterScreen(
+                settings: widget.settings,
+                onSettingsChanged: _scheduleNotifications,
+                initialSection: action.value ?? 'All',
+                autoplay: action.type == VoiceActionType.playDuaRecitation,
+              ),
+            ),
+          ),
+        );
+      case VoiceActionType.openLocationOptions:
+        _selectTab(_settingsTabIndex);
+        await _showLocationOptions();
+      case VoiceActionType.useCurrentLocation:
+        await _setCurrentLocation();
+      case VoiceActionType.setLocation:
+        final name = action.value;
+        if (name == null || name.isEmpty) {
+          throw ArgumentError('A location name is required.');
+        }
+        await _setLocationByName(name);
+      default:
+        throw StateError('This command does not navigate to a screen.');
+    }
+  }
+
   Future<void> _handleSystemBack() async {
     if (_tabHistory.isNotEmpty) {
       setState(() => _selectedIndex = _tabHistory.removeLast());
@@ -133,48 +189,7 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _useCurrentLocation() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        throw StateError('Turn on location services and try again.');
-      }
-
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied) {
-        throw StateError('Location permission was denied.');
-      }
-      if (permission == LocationPermission.deniedForever) {
-        throw StateError(
-          'Location permission is disabled. Enable it in system settings.',
-        );
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
-        ),
-      );
-      final locationName = await _reverseGeocode(
-        position.latitude,
-        position.longitude,
-      );
-      await widget.settings.setLocation(
-        name: locationName ?? 'Current location',
-        latitude: position.latitude,
-        longitude: position.longitude,
-      );
-      await _scheduleNotifications();
-      if (locationName == null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Location saved, but the city name could not be found.',
-            ),
-          ),
-        );
-      }
+      await _setCurrentLocation();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -183,6 +198,67 @@ class _AppShellState extends State<AppShell> {
         ),
       );
     }
+  }
+
+  Future<void> _setCurrentLocation() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw StateError('Turn on location services and try again.');
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied) {
+      throw StateError('Location permission was denied.');
+    }
+    if (permission == LocationPermission.deniedForever) {
+      throw StateError(
+        'Location permission is disabled. Enable it in system settings.',
+      );
+    }
+
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 20),
+      ),
+    );
+    final locationName = await _reverseGeocode(
+      position.latitude,
+      position.longitude,
+    );
+    await widget.settings.setLocation(
+      name: locationName ?? 'Current location',
+      latitude: position.latitude,
+      longitude: position.longitude,
+    );
+    await _scheduleNotifications();
+    if (locationName == null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Location saved, but the city name could not be found.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _setLocationByName(String name) async {
+    final matches = await _geocoding
+        .locationFromAddress(name)
+        .timeout(const Duration(seconds: 8));
+    if (matches.isEmpty) {
+      throw StateError('No matching location was found for "$name".');
+    }
+
+    await widget.settings.setLocation(
+      name: name,
+      latitude: matches.first.latitude,
+      longitude: matches.first.longitude,
+    );
+    await _scheduleNotifications();
   }
 
   Future<String?> _reverseGeocode(double latitude, double longitude) async {
@@ -431,7 +507,7 @@ class _AppShellState extends State<AppShell> {
       if (_assistantEnabled)
         AssistantScreen(
           settings: widget.settings,
-          onOpenSettings: () => _selectTab(_settingsTabIndex),
+          onNavigate: _navigateFromAssistant,
           onSettingsChanged: _scheduleNotifications,
         ),
       SettingsScreen(

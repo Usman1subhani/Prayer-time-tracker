@@ -21,7 +21,7 @@ void main() {
       MaterialApp(
         home: AssistantScreen(
           settings: settings,
-          onOpenSettings: () {},
+          onNavigate: (_) async {},
           onSettingsChanged: () async {},
         ),
       ),
@@ -30,7 +30,10 @@ void main() {
     expect(find.text('Awaz se madad'), findsOneWidget);
     expect(find.text('Start speaking'), findsOneWidget);
     expect(find.text('Shafi ko Hanafi kar do'), findsOneWidget);
-    expect(find.text('Volume barha do'), findsOneWidget);
-    expect(find.text('Azan dua on kar do'), findsOneWidget);
+    expect(
+      find.text('Volume barha do aur Azan ke baad dua band kar do'),
+      findsOneWidget,
+    );
+    expect(find.text('Agli namaz ka waqt batao'), findsOneWidget);
   });
 }

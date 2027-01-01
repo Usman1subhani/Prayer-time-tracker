@@ -1,18 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/app_settings.dart';
+import '../../core/dua_content.dart';
 
 class DuaAfterScreen extends StatefulWidget {
   const DuaAfterScreen({
     required this.settings,
     required this.onSettingsChanged,
+    this.initialSection = 'All',
+    this.autoplay = false,
     super.key,
   });
 
   final AppSettings settings;
   final Future<void> Function() onSettingsChanged;
+  final String initialSection;
+  final bool autoplay;
 
   @override
   State<DuaAfterScreen> createState() => _DuaAfterScreenState();
@@ -20,11 +27,6 @@ class DuaAfterScreen extends StatefulWidget {
 
 class _DuaAfterScreenState extends State<DuaAfterScreen> {
   static const _audioAsset = 'lib/assets/Audios/Dua After Azan.mp3';
-  static const _arabic =
-      'اللَّهُمَّ رَبَّ هَذِهِ الدَّعْوَةِ التَّامَّةِ '
-      'وَالصَّلَاةِ الْقَائِمَةِ آتِ مُحَمَّدًا الْوَسِيلَةَ '
-      'وَالْفَضِيلَةَ وَابْعَثْهُ مَقَامًا مَحْمُودًا الَّذِي '
-      'وَعَدْتَهُ إِنَّكَ لَا تُخْلِفُ الْمِيعَادَ';
   static const _transliteration =
       'Allāhumma rabba hādhihi-d-da‘wati-t-tāmmah, '
       'waṣ-ṣalāti-l-qā’imah, āti Muḥammadan al-wasīlata '
@@ -44,6 +46,17 @@ class _DuaAfterScreenState extends State<DuaAfterScreen> {
   Duration? _duration;
   bool _assetLoaded = false;
   String? _playbackError;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedText = widget.initialSection;
+    if (widget.autoplay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_togglePlayback());
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -76,7 +89,7 @@ class _DuaAfterScreenState extends State<DuaAfterScreen> {
   }
 
   Future<void> _copyDua() async {
-    await Clipboard.setData(const ClipboardData(text: _arabic));
+    await Clipboard.setData(const ClipboardData(text: DuaContent.arabic));
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
@@ -176,7 +189,7 @@ class _DuaAfterScreenState extends State<DuaAfterScreen> {
                 context,
                 title: 'Dua',
                 child: Text(
-                  _arabic,
+                  DuaContent.arabic,
                   textDirection: TextDirection.rtl,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.headlineSmall?.copyWith(
